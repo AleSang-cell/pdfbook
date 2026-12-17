@@ -1,0 +1,68 @@
+# Pruebas manuales de autenticación (extensión REST Client de VS Code).
+# REST Client guarda las cookies entre pedidos, así que el refresh token viaja solo.
+# Con el server corriendo: npm run dev -w @pdfbook/server
+
+@baseUrl = http://localhost:3000
+@email = prueba@pdfbook.local
+@password = una-contraseña-segura
+
+### Registro (201; 409 si el email ya existe)
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Usuario de prueba",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Registro con datos inválidos (400 con el detalle por campo)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "",
+  "email": "no-es-un-email",
+  "password": "corta"
+}
+
+### Login (200)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Login con contraseña incorrecta (401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "contraseña-equivocada"
+}
+
+### Usuario actual con el access token del login (200)
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Usuario actual sin token (401)
+GET {{baseUrl}}/auth/me
+
+### Renovar la sesión: usa la cookie refresh_token y la rota (200)
+# @name refresh
+POST {{baseUrl}}/auth/refresh
+
+### Usuario actual con el access token renovado (200)
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{refresh.response.body.accessToken}}
+
+### Cerrar sesión (204 siempre)
+POST {{baseUrl}}/auth/logout
+
+### Renovar después del logout (401)
+POST {{baseUrl}}/auth/refresh

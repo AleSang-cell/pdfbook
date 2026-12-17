@@ -18,6 +18,23 @@ const envSchema = z.object({
     error: "es obligatoria y debe ser una URL postgres://",
   }),
   PORT: z.coerce.number(portError).int(portError).min(1, portError).max(65535, portError),
+  NODE_ENV: z
+    .enum(["development", "production"], { error: "debe ser development o production" })
+    .default("development"),
+  JWT_ACCESS_SECRET: z
+    .string({ error: "es obligatoria" })
+    .min(32, { error: "debe tener al menos 32 caracteres" }),
+  // Formato que acepta jose: número + unidad (s, m, h, d). Ej.: 15m
+  ACCESS_TOKEN_TTL: z
+    .string()
+    .regex(/^\d+[smhd]$/, { error: "debe ser un número seguido de s, m, h o d (ej. 15m)" })
+    .default("15m"),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce
+    .number({ error: "debe ser un número de días" })
+    .int({ error: "debe ser un número entero de días" })
+    .min(1, { error: "debe ser al menos 1" })
+    .max(365, { error: "puede ser como mucho 365" })
+    .default(30),
 });
 
 const result = envSchema.safeParse(process.env);
