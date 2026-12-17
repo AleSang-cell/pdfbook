@@ -1,7 +1,7 @@
 import { app } from "./app.js";
-import { env } from "./env.js";
+import { env } from "./config/env.js";
 
-app.listen(env.port, (error) => {
+app.listen(env.PORT, (error) => {
   if (error) throw error;
-  console.log(`Server escuchando en http://localhost:${env.port}`);
+  console.log(`Server escuchando en http://localhost:${env.PORT}`);
 });

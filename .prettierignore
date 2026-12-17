@@ -3,3 +3,5 @@ CLAUDE.md
 dist/
 uploads/
 package-lock.json
+# Generado por drizzle-kit
+server/drizzle/

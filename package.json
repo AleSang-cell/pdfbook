@@ -16,7 +16,10 @@
     "build": "npm run build --workspaces",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck --workspaces"
+    "typecheck": "npm run typecheck --workspaces",
+    "db:generate": "npm run db:generate -w @pdfbook/server --",
+    "db:migrate": "npm run db:migrate -w @pdfbook/server",
+    "db:studio": "npm run db:studio -w @pdfbook/server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -29,5 +32,10 @@
     "prettier": "^3.10.3",
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.76.0"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": ">=0.25.0"
+    }
   }
 }
