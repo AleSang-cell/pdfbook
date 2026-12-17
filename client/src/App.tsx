@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 
 async function fetchHealth(signal: AbortSignal): Promise<HealthResponse> {
   const res = await fetch("/api/health", { signal });
-  if (!res.ok) throw new Error(`El servidor respondió ${res.status}`);
+  // Un 503 también trae un HealthResponse: el server anda, pero la base no
+  if (!res.ok && res.status !== 503) throw new Error(`El servidor respondió ${res.status}`);
   return (await res.json()) as HealthResponse;
 }
 
@@ -31,8 +32,10 @@ export function App() {
       {!error && !health && <p>Conectando con el servidor…</p>}
       {health && (
         <dl>
-          <dt>Estado</dt>
+          <dt>Servidor</dt>
           <dd>{health.status}</dd>
+          <dt>Base de datos</dt>
+          <dd>{health.db}</dd>
           <dt>Hora del servidor</dt>
           <dd>{new Date(health.timestamp).toLocaleString("es-AR")}</dd>
         </dl>
