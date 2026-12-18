@@ -8,5 +8,7 @@
     "types": ["vite/client"],
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Los tests corren en Node y usan sus APIs: se chequean con tsconfig.test.json
+  "exclude": ["src/**/*.test.ts", "src/**/test-utils.ts"]
 }

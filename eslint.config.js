@@ -17,13 +17,31 @@ export default defineConfig([
     },
   },
   {
-    files: ["server/**/*.ts", "*.js", "client/vite.config.ts"],
+    files: ["server/**/*.ts", "*.js", "client/vite.config.ts", "client/scripts/**/*.ts"],
     languageOptions: { globals: globals.node },
   },
   {
     files: ["client/src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // PDF.js queda detrás de client/src/lib/pdf/ (ver CLAUDE.md): así se puede cambiar de motor
+    files: ["client/src/**/*.{ts,tsx}"],
+    ignores: ["client/src/lib/pdf/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["pdfjs-dist", "pdfjs-dist/*", "react-pdf", "react-pdf/*"],
+              message: "Usá el módulo de client/src/lib/pdf/ en lugar de PDF.js directo.",
+            },
+          ],
+        },
+      ],
+    },
   },
   // Siempre al final: apaga las reglas de estilo que maneja Prettier
   prettier,
