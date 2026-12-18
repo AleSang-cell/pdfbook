@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router";
 import { useAuth } from "./auth/auth-context";
 import { LoadingScreen } from "./components/LoadingScreen";
+import { ComingSoonPage } from "./pages/ComingSoonPage";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { RegisterPage } from "./pages/auth/RegisterPage";
 import { LibraryPage } from "./pages/LibraryPage";
@@ -23,6 +24,15 @@ export function App() {
       </Route>
       <Route element={<RequireAuth />}>
         <Route path="library" element={<LibraryPage />} />
+        {/* Provisorias: las reemplazan las etapas 3 (lector) y 5 (vista de Notas) */}
+        <Route
+          path="books/:bookId/read"
+          element={<ComingSoonPage pageTitle="Lector" heading="El lector llega pronto" />}
+        />
+        <Route
+          path="books/:bookId/notes"
+          element={<ComingSoonPage pageTitle="Notas" heading="La vista de notas llega pronto" />}
+        />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

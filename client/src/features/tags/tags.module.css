@@ -1,0 +1,93 @@
+/* Selector de etiquetas del formulario */
+.tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Chips: también los usa la barra de filtros de la biblioteca */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--color-surface-muted);
+}
+
+.chip[aria-pressed="true"],
+.chip[aria-current="true"],
+.chipNew {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.chipNew {
+  padding-right: var(--space-1);
+  cursor: default;
+}
+
+.chipNew:hover {
+  background: var(--color-primary);
+}
+
+.badge {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 0.2);
+  font-size: 0.75rem;
+}
+
+.chipRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.chipRemove:hover {
+  background: rgb(255 255 255 / 0.2);
+}

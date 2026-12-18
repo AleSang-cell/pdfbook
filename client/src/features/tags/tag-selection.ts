@@ -15,6 +15,20 @@ export const emptyTagSelection: TagSelection = { selectedIds: [], newNames: [] }
 /** Mismo criterio que el server: el nombre es único por usuario sin distinguir mayúsculas */
 export const tagKey = (name: string) => name.trim().toLowerCase();
 
+/** Por nombre sin distinguir mayúsculas, como GET /tags */
+export function sortTags(tags: readonly Tag[]): Tag[] {
+  return [...tags].sort(
+    (a, b) =>
+      tagKey(a.name).localeCompare(tagKey(b.name), "es") ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
+
+export const tagSelectionFromTags = (tags: readonly Tag[]): TagSelection => ({
+  selectedIds: tags.map((tag) => tag.id),
+  newNames: [],
+});
+
 export const findTagByName = (tags: readonly Tag[], name: string) =>
   tags.find((tag) => tagKey(tag.name) === tagKey(name));
 

@@ -1,7 +1,21 @@
 .main {
   display: flex;
   justify-content: center;
-  padding: var(--space-12) var(--space-6);
+  padding: var(--space-8) var(--space-6) var(--space-12);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 1200px;
+}
+
+.content > .empty,
+.content > .status {
+  align-self: center;
+  margin-top: var(--space-8);
 }
 
 .empty {
@@ -43,26 +57,5 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
-  color: var(--color-text-muted);
-}
-
-/* PROVISORIO (2.4): lista de títulos, se reemplaza por la grilla en la 2.5 */
-.provisional {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: 100%;
-  max-width: 720px;
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding-left: var(--space-6);
-}
-
-.author {
   color: var(--color-text-muted);
 }

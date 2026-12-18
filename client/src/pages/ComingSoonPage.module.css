@@ -1,0 +1,19 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: calc(100vh - var(--header-height));
+  padding: var(--space-8);
+  text-align: center;
+}
+
+.title {
+  font-size: var(--font-size-lg);
+}
+
+.text {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+}

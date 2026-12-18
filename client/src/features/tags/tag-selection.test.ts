@@ -6,6 +6,8 @@ import {
   emptyTagSelection,
   removeNewTag,
   resolveTagIds,
+  sortTags,
+  tagSelectionFromTags,
   toggleTag,
   type TagSelection,
 } from "./tag-selection";
@@ -18,6 +20,24 @@ const tagTaken = () =>
     code: "TAG_NAME_TAKEN",
     message: "Ya tenés una etiqueta con ese nombre",
   });
+
+describe("sortTags y tagSelectionFromTags", () => {
+  it("ordena por nombre sin distinguir mayúsculas, como GET /tags", () => {
+    const zen: Tag = { id: "t-zen", name: "zen" };
+    expect(sortTags([zen, fiction, essays]).map((t) => t.name)).toEqual([
+      "Ensayos",
+      "Ficción",
+      "zen",
+    ]);
+  });
+
+  it("las etiquetas de un libro son la selección inicial al editarlo", () => {
+    expect(tagSelectionFromTags([fiction, essays])).toEqual({
+      selectedIds: ["t-fiction", "t-essays"],
+      newNames: [],
+    });
+  });
+});
 
 describe("addTagByName", () => {
   it("agrega un nombre nuevo, sin los espacios de los costados", () => {

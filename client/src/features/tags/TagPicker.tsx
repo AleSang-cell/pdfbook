@@ -2,8 +2,8 @@ import { TAG_NAME_MAX } from "@pdfbook/shared";
 import { useState, type KeyboardEvent } from "react";
 import { TextField } from "../../components/TextField";
 import { addTagByName, removeNewTag, toggleTag, type TagSelection } from "./tag-selection";
-import type { TagsState } from "./use-upload-flow";
-import styles from "./upload.module.css";
+import styles from "./tags.module.css";
+import type { TagsState } from "./use-tags";
 
 type TagPickerProps = {
   tags: TagsState;
@@ -74,7 +74,7 @@ export function TagPicker({ tags, selection, onChange, disabled }: TagPickerProp
       )}
       <TextField
         label="Nueva etiqueta"
-        hint="Escribila y apretá Enter. Se crea al subir el libro."
+        hint="Escribila y apretá Enter. Se crea cuando confirmes."
         value={name}
         maxLength={TAG_NAME_MAX}
         autoComplete="off"

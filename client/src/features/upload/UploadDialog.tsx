@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react";
 import button from "../../styles/button.module.css";
+import dialog from "../../styles/dialog.module.css";
 import { UploadForm } from "./UploadForm";
 import { isDialogOpen, type UploadState } from "./upload-flow";
 import type { UploadFlow } from "./use-upload-flow";
@@ -19,6 +20,8 @@ type UploadDialogProps = {
   inputRef: RefObject<HTMLInputElement | null>;
   /** Recibe el foco al cerrar el diálogo (el botón que lo abrió) */
   returnFocusRef: RefObject<HTMLElement | null>;
+  /** "Ver en la biblioteca" cuando el libro ya estaba subido */
+  onShowDuplicate: (bookId: string) => void;
 };
 
 /** Texto para la región aria-live del diálogo */
@@ -39,9 +42,15 @@ function announcement(state: UploadState): string {
   }
 }
 
-export function UploadDialog({ flow, inputRef, returnFocusRef }: UploadDialogProps) {
+export function UploadDialog({
+  flow,
+  inputRef,
+  returnFocusRef,
+  onShowDuplicate,
+}: UploadDialogProps) {
   const { state } = flow;
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const duplicateBookId = state.status === "error" ? state.error.duplicateBookId : undefined;
   const headingId = useId();
   const open = isDialogOpen(state);
 
@@ -77,7 +86,7 @@ export function UploadDialog({ flow, inputRef, returnFocusRef }: UploadDialogPro
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={dialog.dialog}
       aria-labelledby={headingId}
       onKeyDown={handleKeyDown}
       onCancel={(event) => event.preventDefault()}
@@ -99,14 +108,14 @@ export function UploadDialog({ flow, inputRef, returnFocusRef }: UploadDialogPro
       </p>
 
       {state.status === "analyzing" && (
-        <div className={styles.panel}>
-          <h2 id={headingId} className={styles.heading}>
+        <div className={dialog.panel}>
+          <h2 id={headingId} className={dialog.heading}>
             Leyendo el PDF…
           </h2>
-          <p className={styles.fileName}>{state.file.name}</p>
+          <p className={dialog.fileName}>{state.file.name}</p>
           <div className={styles.spinner} aria-hidden="true" />
-          {flow.notice && <p className={styles.notice}>{flow.notice}</p>}
-          <div className={styles.actions}>
+          {flow.notice && <p className={dialog.notice}>{flow.notice}</p>}
+          <div className={dialog.actions}>
             <button
               type="button"
               className={`${button.button} ${button.secondary}`}
@@ -132,23 +141,23 @@ export function UploadDialog({ flow, inputRef, returnFocusRef }: UploadDialogPro
       )}
 
       {state.status === "uploading" && (
-        <div className={styles.panel}>
-          <h2 id={headingId} className={styles.heading}>
+        <div className={dialog.panel}>
+          <h2 id={headingId} className={dialog.heading}>
             Subiendo libro
           </h2>
-          <p className={styles.fileName}>«{state.meta.title}»</p>
+          <p className={dialog.fileName}>«{state.meta.title}»</p>
           <progress
             className={styles.progress}
             value={state.progress}
             max={1}
             aria-labelledby={headingId}
           />
-          <p className={styles.muted}>
+          <p className={dialog.muted}>
             {state.progress >= 1
               ? "Terminando de guardar…"
               : `${Math.round(state.progress * 100)} %`}
           </p>
-          <div className={styles.actions}>
+          <div className={dialog.actions}>
             <button
               type="button"
               className={`${button.button} ${button.secondary}`}
@@ -162,13 +171,13 @@ export function UploadDialog({ flow, inputRef, returnFocusRef }: UploadDialogPro
       )}
 
       {state.status === "error" && (
-        <div className={styles.panel}>
-          <h2 id={headingId} className={styles.heading}>
+        <div className={dialog.panel}>
+          <h2 id={headingId} className={dialog.heading}>
             {state.upload ? "No se pudo subir el libro" : "No se pudo leer el PDF"}
           </h2>
-          <p className={styles.errorMessage}>{state.error.message}</p>
-          <p className={styles.fileName}>{state.file.name}</p>
-          <div className={styles.actions}>
+          <p className={dialog.errorMessage}>{state.error.message}</p>
+          <p className={dialog.fileName}>{state.file.name}</p>
+          <div className={dialog.actions}>
             <button
               type="button"
               className={`${button.button} ${button.secondary}`}
@@ -187,12 +196,24 @@ export function UploadDialog({ flow, inputRef, returnFocusRef }: UploadDialogPro
             )}
             <button
               type="button"
-              className={`${button.button} ${state.error.retryable ? button.secondary : button.primary}`}
+              className={`${button.button} ${
+                state.error.retryable || duplicateBookId ? button.secondary : button.primary
+              }`}
               onClick={chooseAnother}
-              autoFocus={!state.error.retryable}
+              autoFocus={!state.error.retryable && !duplicateBookId}
             >
               Elegir otro archivo
             </button>
+            {duplicateBookId && (
+              <button
+                type="button"
+                className={`${button.button} ${button.primary}`}
+                onClick={() => onShowDuplicate(duplicateBookId)}
+                autoFocus
+              >
+                Ver en la biblioteca
+              </button>
+            )}
             {state.error.retryable && (
               <button
                 type="button"

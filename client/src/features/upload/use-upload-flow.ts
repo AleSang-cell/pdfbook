@@ -1,31 +1,34 @@
-import type { Book, BookUploadMeta, Tag } from "@pdfbook/shared";
+import type { Book, BookUploadMeta } from "@pdfbook/shared";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { isAbortError } from "../../lib/api";
 import { uploadBook } from "../../lib/books-api";
 import { createTag, listTags } from "../../lib/tags-api";
-import { resolveTagIds } from "./tag-selection";
+import { resolveTagIds } from "../tags/tag-selection";
+import { loadedTags, type TagsStore } from "../tags/use-tags";
 import {
   canStart,
   describeAnalysisError,
   describeUploadError,
   initialUploadState,
-  isAbortError,
   uploadReducer,
   type PreparedUpload,
   type UploadDraft,
 } from "./upload-flow";
 
-export type TagsState =
-  { status: "loading" } | { status: "ready"; tags: Tag[] } | { status: "error" };
-
 type PdfModule = typeof import("../../lib/pdf");
 
+type UseUploadFlowOptions = {
+  onUploaded: (book: Book) => void;
+  /** Las etiquetas del usuario, compartidas con el resto de la biblioteca */
+  tags: TagsStore;
+};
+
 /**
- * Efectos del flujo de subida (analizar, cargar y crear etiquetas, subir) alrededor del
- * reducer puro de upload-flow.ts.
+ * Efectos del flujo de subida (analizar, crear etiquetas, subir) alrededor del reducer puro
+ * de upload-flow.ts.
  */
-export function useUploadFlow({ onUploaded }: { onUploaded: (book: Book) => void }) {
+export function useUploadFlow({ onUploaded, tags }: UseUploadFlowOptions) {
   const [state, dispatch] = useReducer(uploadReducer, initialUploadState);
-  const [tags, setTags] = useState<TagsState>({ status: "loading" });
   /** Aviso que acompaña al formulario (ej. "de a un archivo por vez") */
   const [notice, setNotice] = useState<string | null>(null);
   const runIdRef = useRef(0);
@@ -56,12 +59,9 @@ export function useUploadFlow({ onUploaded }: { onUploaded: (book: Book) => void
     return { runId: runIdRef.current, signal: controller.signal };
   }
 
-  function loadTags() {
-    setTags({ status: "loading" });
-    listTags().then(
-      (list) => setTags({ status: "ready", tags: list }),
-      () => setTags({ status: "error" }),
-    );
+  /** Si no se pudieron cargar las etiquetas, se vuelve a intentar al abrir el formulario */
+  function ensureTags() {
+    if (tags.state.status === "error") tags.reload();
   }
 
   async function analyze(file: File, runId: number, signal: AbortSignal) {
@@ -87,12 +87,13 @@ export function useUploadFlow({ onUploaded }: { onUploaded: (book: Book) => void
   ) {
     try {
       // Las etiquetas nuevas se crean recién ahora, al confirmar
-      const resolved = await resolveTagIds(draft.tags, tags.status === "ready" ? tags.tags : [], {
+      const resolved = await resolveTagIds(draft.tags, loadedTags(tags.state), {
         createTag,
         listTags: () => listTags(),
       });
+      // Las etiquetas creadas ya existen aunque después se cancele la subida
+      tags.replace(resolved.tags);
       if (signal.aborted) return;
-      setTags({ status: "ready", tags: resolved.tags });
       dispatch({ type: "tagsResolved", runId, tagIds: resolved.tagIds });
 
       const book = await uploadBook({ ...meta, tagIds: resolved.tagIds }, file, analysis.cover, {
@@ -113,7 +114,7 @@ export function useUploadFlow({ onUploaded }: { onUploaded: (book: Book) => void
     const { runId, signal } = nextRun();
     setNotice(startNotice ?? null);
     dispatch({ type: "start", runId, file });
-    loadTags();
+    ensureTags();
     void analyze(file, runId, signal);
   }
 
@@ -136,7 +137,7 @@ export function useUploadFlow({ onUploaded }: { onUploaded: (book: Book) => void
     if (state.upload) {
       void upload(state.upload, runId, signal);
     } else {
-      if (tags.status === "error") loadTags();
+      ensureTags();
       void analyze(state.file, runId, signal);
     }
   }
@@ -148,14 +149,14 @@ export function useUploadFlow({ onUploaded }: { onUploaded: (book: Book) => void
     dispatch({ type: "cancel" });
   }
 
-  // Estables: el aviso de "se agregó" usa dismiss en un efecto
+  // Estables entre renders (el aviso de "se agregó" ahora lo muestra la biblioteca con onUploaded)
   const edit = useCallback((draft: Partial<UploadDraft>) => dispatch({ type: "edit", draft }), []);
   const backToForm = useCallback(() => dispatch({ type: "backToForm" }), []);
   const dismiss = useCallback(() => dispatch({ type: "dismiss" }), []);
 
   return {
     state,
-    tags,
+    tags: tags.state,
     notice,
     start,
     submit,

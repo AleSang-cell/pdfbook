@@ -1,7 +1,8 @@
 import type { Book, BookUploadMeta } from "@pdfbook/shared";
 import { ApiRequestError } from "../../lib/api";
 import type { PdfAnalysis } from "../../lib/pdf";
-import { emptyTagSelection, type TagSelection } from "./tag-selection";
+import type { BookFormValues } from "../books/book-form";
+import { emptyTagSelection } from "../tags/tag-selection";
 
 /*
  * Flujo de subida de un libro, como un reducer puro:
@@ -14,11 +15,7 @@ import { emptyTagSelection, type TagSelection } from "./tag-selection";
  */
 
 /** Lo que se edita en el formulario */
-export type UploadDraft = {
-  title: string;
-  author: string;
-  tags: TagSelection;
-};
+export type UploadDraft = BookFormValues;
 
 /** Un PDF ya analizado, con lo cargado en el formulario */
 export type PreparedUpload = {
@@ -32,7 +29,7 @@ export type FlowError = {
   message: string;
   /** Si tiene sentido intentar de nuevo lo mismo (ej. sin conexión) */
   retryable: boolean;
-  /** Con DUPLICATE_BOOK: el libro que ya está en la biblioteca (para resaltarlo en la 2.5) */
+  /** Con DUPLICATE_BOOK: el libro que ya está en la biblioteca ("Ver en la biblioteca") */
   duplicateBookId?: string;
 };
 
@@ -242,6 +239,3 @@ export function describeAnalysisError(
   }
   return { message: "No se pudo leer el PDF. Probá de nuevo", retryable: true };
 }
-
-export const isAbortError = (error: unknown) =>
-  error instanceof DOMException && error.name === "AbortError";
