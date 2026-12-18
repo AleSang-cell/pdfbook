@@ -19,7 +19,9 @@ const envSchema = z.object({
   }),
   PORT: z.coerce.number(portError).int(portError).min(1, portError).max(65535, portError),
   NODE_ENV: z
-    .enum(["development", "production"], { error: "debe ser development o production" })
+    .enum(["development", "production", "test"], {
+      error: "debe ser development, production o test",
+    })
     .default("development"),
   JWT_ACCESS_SECRET: z
     .string({ error: "es obligatoria" })
@@ -35,6 +37,12 @@ const envSchema = z.object({
     .min(1, { error: "debe ser al menos 1" })
     .max(365, { error: "puede ser como mucho 365" })
     .default(30),
+  // Intentos por IP cada 15 minutos en /auth/login y /auth/register
+  AUTH_RATE_LIMIT_MAX: z.coerce
+    .number({ error: "debe ser un número" })
+    .int({ error: "debe ser un número entero" })
+    .min(1, { error: "debe ser al menos 1" })
+    .default(10),
 });
 
 const result = envSchema.safeParse(process.env);
