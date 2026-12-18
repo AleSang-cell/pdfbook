@@ -258,3 +258,213 @@ describe("refreshSession", () => {
     ]);
   });
 });
+
+/** XMLHttpRequest simulado: cada send() se pasa al handler del test, que decide la respuesta */
+class FakeXhr {
+  static handler: (xhr: FakeXhr) => void = () => undefined;
+  static instances: FakeXhr[] = [];
+
+  method = "";
+  url = "";
+  headers: Record<string, string> = {};
+  body: unknown;
+  status = 0;
+  responseText = "";
+  aborted = false;
+  upload: { onprogress: ((event: ProgressEventInit) => void) | null } = { onprogress: null };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+
+  open(method: string, url: string) {
+    this.method = method;
+    this.url = url;
+  }
+
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+
+  send(body: unknown) {
+    this.body = body;
+    FakeXhr.instances.push(this);
+    FakeXhr.handler(this);
+  }
+
+  abort() {
+    this.aborted = true;
+    this.onabort?.();
+  }
+
+  progress(loaded: number, total: number) {
+    this.upload.onprogress?.({ lengthComputable: true, loaded, total });
+  }
+
+  reply(status: number, body: unknown) {
+    this.status = status;
+    this.responseText = typeof body === "string" ? body : JSON.stringify(body);
+    this.onload?.();
+  }
+
+  failNetwork() {
+    this.onerror?.();
+  }
+}
+
+function mockXhr(handler: (xhr: FakeXhr) => void) {
+  FakeXhr.instances = [];
+  // Responde en una tarea aparte, como un XHR real
+  FakeXhr.handler = (xhr) => setTimeout(() => handler(xhr), 0);
+  vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  return FakeXhr.instances;
+}
+
+const formData = () => {
+  const form = new FormData();
+  form.append("meta", "{}");
+  return form;
+};
+
+describe("apiUpload", () => {
+  it("manda el FormData por POST con el prefijo y el access token, y devuelve el JSON", async () => {
+    const api = await loadApi();
+    api.setAccessToken("token-1");
+    const xhrs = mockXhr((xhr) => xhr.reply(201, { id: "libro" }));
+    const form = formData();
+
+    await expect(api.apiUpload("/books", form)).resolves.toEqual({ id: "libro" });
+
+    expect(xhrs).toHaveLength(1);
+    expect(xhrs[0]).toMatchObject({ method: "POST", url: "/api/books", body: form });
+    expect(xhrs[0]!.headers).toEqual({
+      Accept: "application/json",
+      Authorization: "Bearer token-1",
+    });
+  });
+
+  it("informa el progreso como fracción de 0 a 1", async () => {
+    const api = await loadApi();
+    mockXhr((xhr) => {
+      xhr.progress(0, 200);
+      xhr.progress(50, 200);
+      xhr.progress(200, 200);
+      xhr.reply(201, {});
+    });
+    const onProgress = vi.fn();
+
+    await api.apiUpload("/books", formData(), { onProgress });
+
+    expect(onProgress.mock.calls.map(([fraction]) => fraction)).toEqual([0, 0.25, 1]);
+  });
+
+  it("convierte las respuestas de error en ApiRequestError con el ApiError del server", async () => {
+    const api = await loadApi();
+    mockXhr((xhr) =>
+      xhr.reply(409, {
+        error: { code: "DUPLICATE_BOOK", message: "Ya existe", details: { bookId: "b1" } },
+      }),
+    );
+
+    const error = await api.apiUpload("/books", formData()).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(api.ApiRequestError);
+    expect(error).toMatchObject({
+      status: 409,
+      error: { code: "DUPLICATE_BOOK", details: { bookId: "b1" } },
+    });
+  });
+
+  it("si la respuesta de error no es un ApiError, usa INTERNAL_ERROR", async () => {
+    const api = await loadApi();
+    mockXhr((xhr) => xhr.reply(502, "<html>Bad Gateway</html>"));
+
+    await expect(api.apiUpload("/books", formData())).rejects.toMatchObject({
+      status: 502,
+      error: { code: "INTERNAL_ERROR" },
+    });
+  });
+
+  it("si no hay respuesta, da NETWORK_ERROR con status 0", async () => {
+    const api = await loadApi();
+    mockXhr((xhr) => xhr.failNetwork());
+
+    await expect(api.apiUpload("/books", formData())).rejects.toMatchObject({
+      status: 0,
+      error: { code: "NETWORK_ERROR" },
+    });
+  });
+
+  it("ante un 401 renueva la sesión y vuelve a mandar el mismo FormData una vez", async () => {
+    const api = await loadApi();
+    api.setAccessToken("vencido");
+    const fetchMock = mockFetch(() => json(200, session("nuevo")));
+    const xhrs = mockXhr((xhr) =>
+      xhr.headers.Authorization === "Bearer nuevo"
+        ? xhr.reply(201, { id: "libro" })
+        : xhr.reply(401, {
+            error: { code: "UNAUTHORIZED", message: "Tenés que iniciar sesión para continuar" },
+          }),
+    );
+    const form = formData();
+
+    await expect(api.apiUpload("/books", form)).resolves.toEqual({ id: "libro" });
+
+    expect(callsTo(fetchMock, "/api/auth/refresh")).toHaveLength(1);
+    expect(xhrs.map((xhr) => xhr.headers.Authorization)).toEqual([
+      "Bearer vencido",
+      "Bearer nuevo",
+    ]);
+    expect(xhrs[1]!.body).toBe(form);
+  });
+
+  it("ante un 401 sin sesión que renovar, cierra la sesión local y no reintenta", async () => {
+    const api = await loadApi();
+    api.setAccessToken("vencido");
+    const onExpired = vi.fn();
+    api.setSessionExpiredHandler(onExpired);
+    mockFetch(() =>
+      json(401, { error: { code: "INVALID_REFRESH_TOKEN", message: "Tu sesión expiró" } }),
+    );
+    const xhrs = mockXhr((xhr) =>
+      xhr.reply(401, {
+        error: { code: "UNAUTHORIZED", message: "Tenés que iniciar sesión para continuar" },
+      }),
+    );
+
+    await expect(api.apiUpload("/books", formData())).rejects.toMatchObject({ status: 401 });
+
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(xhrs).toHaveLength(1);
+  });
+
+  it("con el signal abortado cancela el XHR y rechaza con AbortError", async () => {
+    const api = await loadApi();
+    const controller = new AbortController();
+    // No responde nunca: se cancela a mitad de la subida
+    const xhrs = mockXhr((xhr) => {
+      xhr.progress(10, 100);
+      controller.abort();
+    });
+
+    const error = await api
+      .apiUpload("/books", formData(), { signal: controller.signal })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(DOMException);
+    expect((error as DOMException).name).toBe("AbortError");
+    expect(xhrs[0]!.aborted).toBe(true);
+  });
+
+  it("si el signal ya estaba abortado, no manda nada", async () => {
+    const api = await loadApi();
+    const xhrs = mockXhr((xhr) => xhr.reply(201, {}));
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      api.apiUpload("/books", formData(), { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(xhrs).toHaveLength(0);
+  });
+});

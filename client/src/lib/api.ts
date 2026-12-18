@@ -50,20 +50,39 @@ function isApiError(value: unknown): value is ApiError {
   );
 }
 
-async function toApiRequestError(res: Response): Promise<ApiRequestError> {
-  const body: unknown = await res.json().catch(() => null);
-  if (isApiError(body)) return new ApiRequestError(res.status, body.error);
-  return new ApiRequestError(res.status, {
+/** Convierte una respuesta de error (ya leída como JSON, o null) en ApiRequestError */
+function toApiRequestError(status: number, body: unknown): ApiRequestError {
+  if (isApiError(body)) return new ApiRequestError(status, body.error);
+  return new ApiRequestError(status, {
     code: "INTERNAL_ERROR",
     message: "Ocurrió un error inesperado. Probá de nuevo más tarde",
   });
 }
 
+const networkError = () =>
+  new ApiRequestError(0, {
+    code: "NETWORK_ERROR",
+    message: "No se pudo conectar con el servidor. Revisá tu conexión",
+  });
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function buildHeaders(token: string | null, extra?: Record<string, string>) {
+  const headers: Record<string, string> = { Accept: "application/json", ...extra };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 /** Un pedido, sin reintentos */
 async function request<T>(path: string, options: ApiFetchOptions, token: string | null) {
   const { json, headers: extraHeaders, ...init } = options;
-  const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const headers = buildHeaders(token, extraHeaders);
   if (json !== undefined) headers["Content-Type"] = "application/json";
 
   let res: Response;
@@ -77,15 +96,70 @@ async function request<T>(path: string, options: ApiFetchOptions, token: string 
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiRequestError(0, {
-      code: "NETWORK_ERROR",
-      message: "No se pudo conectar con el servidor. Revisá tu conexión",
-    });
+    throw networkError();
   }
 
-  if (!res.ok) throw await toApiRequestError(res);
+  if (!res.ok) throw toApiRequestError(res.status, await res.json().catch(() => null));
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+export type ApiUploadOptions = {
+  /** Fracción subida, de 0 a 1 */
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+};
+
+const uploadAbortError = () => new DOMException("Se canceló la subida", "AbortError");
+
+/**
+ * Un POST multipart con XMLHttpRequest, sin reintentos: fetch no informa el progreso de
+ * subida. Mismas reglas que request(): prefijo, Bearer, errores como ApiRequestError.
+ */
+function uploadRequest<T>(
+  path: string,
+  formData: FormData,
+  options: ApiUploadOptions,
+  token: string | null,
+): Promise<T> {
+  const { onProgress, signal } = options;
+  return new Promise<T>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(uploadAbortError());
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    const onAbortSignal = () => xhr.abort();
+    const settle = (fn: () => void) => {
+      signal?.removeEventListener("abort", onAbortSignal);
+      fn();
+    };
+
+    xhr.open("POST", `${API_PREFIX}${path}`);
+    // Sin Content-Type: el navegador lo arma con el boundary del multipart.
+    // withCredentials queda en false: en el mismo origen XHR ya manda las cookies
+    for (const [name, value] of Object.entries(buildHeaders(token))) {
+      xhr.setRequestHeader(name, value);
+    }
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress?.(event.loaded / event.total);
+    };
+    xhr.onload = () =>
+      settle(() => {
+        const body = parseJson(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve((xhr.status === 204 ? undefined : body) as T);
+        } else {
+          reject(toApiRequestError(xhr.status, body));
+        }
+      });
+    xhr.onerror = () => settle(() => reject(networkError()));
+    xhr.ontimeout = xhr.onerror;
+    xhr.onabort = () => settle(() => reject(uploadAbortError()));
+    signal?.addEventListener("abort", onAbortSignal, { once: true });
+    xhr.send(formData);
+  });
 }
 
 /**
@@ -130,13 +204,16 @@ function expireSession() {
 }
 
 /**
- * Llamada a la API con el access token. Si responde 401, renueva la sesión una vez y
+ * Ejecuta un pedido con el access token. Si responde 401, renueva la sesión una vez y
  * reintenta una vez; si no se puede renovar, cierra la sesión local.
  */
-export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+async function withSessionRetry<T>(
+  path: string,
+  send: (token: string | null) => Promise<T>,
+): Promise<T> {
   const tokenUsed = accessToken;
   try {
-    return await request<T>(path, options, tokenUsed);
+    return await send(tokenUsed);
   } catch (error) {
     const pathname = path.split("?")[0] ?? path;
     if (!(error instanceof ApiRequestError) || error.status !== 401) throw error;
@@ -151,6 +228,24 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       }
     }
     if (!accessToken) throw error;
-    return request<T>(path, options, accessToken);
+    return send(accessToken);
   }
+}
+
+/** Llamada a la API con el access token (con un refresh y un reintento ante un 401) */
+export function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  return withSessionRetry(path, (token) => request<T>(path, options, token));
+}
+
+/**
+ * Sube un multipart/form-data informando el progreso. Mismas reglas que apiFetch; ante un
+ * 401 vuelve a mandar el FormData entero (el progreso arranca de nuevo desde 0).
+ * Si se cancela con signal, rechaza con un DOMException AbortError.
+ */
+export function apiUpload<T>(
+  path: string,
+  formData: FormData,
+  options: ApiUploadOptions = {},
+): Promise<T> {
+  return withSessionRetry(path, (token) => uploadRequest<T>(path, formData, options, token));
 }
