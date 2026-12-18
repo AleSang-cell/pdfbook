@@ -1,3 +1,5 @@
+import type { DuplicateBookDetails } from "./books.js";
+
 export const API_ERROR_CODES = [
   "VALIDATION_ERROR",
   "BAD_REQUEST",
@@ -7,6 +9,11 @@ export const API_ERROR_CODES = [
   "INVALID_REFRESH_TOKEN",
   "TOO_MANY_REQUESTS",
   "NOT_FOUND",
+  // Libros y etiquetas
+  "DUPLICATE_BOOK",
+  "FILE_TOO_LARGE",
+  "INVALID_FILE_TYPE",
+  "TAG_NAME_TAKEN",
   "INTERNAL_ERROR",
   // Solo lo genera el client, cuando no hay respuesta del server
   "NETWORK_ERROR",
@@ -18,10 +25,17 @@ export type ValidationErrorDetails = Record<string, string[]>;
 
 /** Formato de todas las respuestas de error de la API */
 export type ApiError = {
-  error: {
-    code: ApiErrorCode;
-    /** En español, para mostrar en la UI */
-    message: string;
-    details?: ValidationErrorDetails;
-  };
+  error:
+    | {
+        code: "DUPLICATE_BOOK";
+        /** En español, para mostrar en la UI */
+        message: string;
+        details: DuplicateBookDetails;
+      }
+    | {
+        code: Exclude<ApiErrorCode, "DUPLICATE_BOOK">;
+        /** En español, para mostrar en la UI */
+        message: string;
+        details?: ValidationErrorDetails;
+      };
 };

@@ -1,4 +1,9 @@
-import type { ApiError, ApiErrorCode, ValidationErrorDetails } from "@pdfbook/shared";
+import type {
+  ApiError,
+  ApiErrorCode,
+  DuplicateBookDetails,
+  ValidationErrorDetails,
+} from "@pdfbook/shared";
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../lib/http-error.js";
@@ -8,9 +13,10 @@ function send(
   status: number,
   code: ApiErrorCode,
   message: string,
-  details?: ValidationErrorDetails,
+  details?: ValidationErrorDetails | DuplicateBookDetails,
 ) {
-  const body: ApiError = { error: details ? { code, message, details } : { code, message } };
+  // HttpError no ata cada código a su tipo de details: el cast queda acá, en un solo lugar
+  const body = { error: details ? { code, message, details } : { code, message } } as ApiError;
   res.status(status).json(body);
 }
 
@@ -28,7 +34,7 @@ export function notFoundHandler(_req: Request, res: Response) {
 // Express reconoce el manejador de errores por tener 4 parámetros
 export function errorHandler(error: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (error instanceof HttpError) {
-    return send(res, error.status, error.code, error.message);
+    return send(res, error.status, error.code, error.message, error.details);
   }
   if (error instanceof z.ZodError) {
     // Errores agrupados por campo; los que no son de un campo (ej. body que no es objeto)
