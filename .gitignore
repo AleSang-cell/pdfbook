@@ -4,3 +4,4 @@ uploads
 dist
 docs/
 CLAUDE.md
+.env.test

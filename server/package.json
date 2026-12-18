@@ -10,7 +10,10 @@
     "typecheck": "tsc",
     "db:generate": "node --conditions=development ../node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node --conditions=development ../node_modules/drizzle-kit/bin.cjs migrate",
-    "db:studio": "node --conditions=development ../node_modules/drizzle-kit/bin.cjs studio"
+    "db:studio": "node --conditions=development ../node_modules/drizzle-kit/bin.cjs studio",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:test:setup": "tsx --conditions=development scripts/db-test-setup.ts"
   },
   "dependencies": {
     "@pdfbook/shared": "*",
@@ -29,7 +32,10 @@
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
     "drizzle-kit": "^0.31.11",
-    "tsx": "^4.23.16"
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
   }
 }

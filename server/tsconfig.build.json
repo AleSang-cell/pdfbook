@@ -7,5 +7,6 @@
     // En el build usa shared/dist, no su código fuente
     "customConditions": []
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/__tests__"]
 }
