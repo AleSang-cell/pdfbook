@@ -1,0 +1,260 @@
+import type { AuthResponse } from "@pdfbook/shared";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type ApiModule = typeof import("./api");
+
+const user = {
+  id: "0190a000-0000-7000-8000-000000000000",
+  name: "Usuaria",
+  email: "usuaria@pdfbook.test",
+  createdAt: "2026-01-01T00:00:00.000Z",
+};
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const unauthorized = () =>
+  json(401, {
+    error: { code: "UNAUTHORIZED", message: "Tenés que iniciar sesión para continuar" },
+  });
+
+const session = (accessToken: string): AuthResponse => ({ accessToken, user });
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** navigator.locks simulado: un lock exclusivo que ejecuta los pedidos de a uno, en orden */
+function createLocks() {
+  let tail: Promise<unknown> = Promise.resolve();
+  const request = vi.fn((_name: string, callback: () => Promise<unknown>) => {
+    const run = tail.then(() => callback());
+    tail = run.catch(() => undefined);
+    return run;
+  });
+  return { request };
+}
+
+type FetchHandler = (path: string, init: RequestInit) => Promise<Response> | Response;
+
+function mockFetch(handler: FetchHandler) {
+  const fetchMock = vi.fn((input: string | URL | Request, init: RequestInit = {}) =>
+    Promise.resolve(handler(String(input), init)),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+const authHeader = (init: RequestInit | undefined) =>
+  (init?.headers as Record<string, string> | undefined)?.Authorization;
+
+const callsTo = (fetchMock: ReturnType<typeof mockFetch>, path: string) =>
+  fetchMock.mock.calls.filter(([input]) => String(input) === path);
+
+/** Módulo nuevo en cada test: el access token y el refresh en curso viven en el módulo */
+async function loadApi(): Promise<ApiModule> {
+  vi.resetModules();
+  return import("./api");
+}
+
+let locks: ReturnType<typeof createLocks>;
+
+beforeEach(() => {
+  locks = createLocks();
+  vi.stubGlobal("navigator", { locks });
+});
+
+describe("apiFetch", () => {
+  it("manda el access token, las cookies y el body como JSON", async () => {
+    const api = await loadApi();
+    api.setAccessToken("token-1");
+    const fetchMock = mockFetch(() => json(200, { ok: true }));
+
+    await expect(api.apiFetch("/books", { method: "POST", json: { a: 1 } })).resolves.toEqual({
+      ok: true,
+    });
+
+    const [input, init] = fetchMock.mock.calls[0]!;
+    expect(input).toBe("/api/books");
+    expect(init?.credentials).toBe("same-origin");
+    expect(init?.body).toBe('{"a":1}');
+    expect(init?.headers).toMatchObject({
+      Authorization: "Bearer token-1",
+      "Content-Type": "application/json",
+    });
+  });
+
+  it("convierte las respuestas de error en ApiRequestError con el ApiError del server", async () => {
+    const api = await loadApi();
+    mockFetch(() => json(409, { error: { code: "EMAIL_TAKEN", message: "Ya existe" } }));
+
+    const error = await api.apiFetch("/auth/register", { method: "POST" }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(api.ApiRequestError);
+    expect(error).toMatchObject({
+      status: 409,
+      error: { code: "EMAIL_TAKEN", message: "Ya existe" },
+    });
+  });
+
+  it("si la respuesta de error no es un ApiError, usa INTERNAL_ERROR", async () => {
+    const api = await loadApi();
+    mockFetch(() => new Response("<html>Bad Gateway</html>", { status: 502 }));
+
+    await expect(api.apiFetch("/books")).rejects.toMatchObject({
+      status: 502,
+      error: { code: "INTERNAL_ERROR" },
+    });
+  });
+
+  it("si no hay conexión, da NETWORK_ERROR con status 0", async () => {
+    const api = await loadApi();
+    mockFetch(() => Promise.reject(new TypeError("Failed to fetch")));
+
+    await expect(api.apiFetch("/books")).rejects.toMatchObject({
+      status: 0,
+      error: { code: "NETWORK_ERROR" },
+    });
+  });
+});
+
+describe("refresh ante un 401", () => {
+  it("con 3 llamadas en paralelo que reciben 401, hace un solo refresh y reintenta las 3", async () => {
+    const api = await loadApi();
+    api.setAccessToken("vencido");
+    const fetchMock = mockFetch(async (path, init) => {
+      if (path === "/api/auth/refresh") {
+        await wait(10);
+        return json(200, session("nuevo"));
+      }
+      return authHeader(init) === "Bearer nuevo" ? json(200, { path }) : unauthorized();
+    });
+
+    const results = await Promise.all([
+      api.apiFetch("/books"),
+      api.apiFetch("/tags"),
+      api.apiFetch("/settings"),
+    ]);
+
+    expect(results).toEqual([
+      { path: "/api/books" },
+      { path: "/api/tags" },
+      { path: "/api/settings" },
+    ]);
+    expect(callsTo(fetchMock, "/api/auth/refresh")).toHaveLength(1);
+    expect(locks.request).toHaveBeenCalledTimes(1);
+    expect(locks.request).toHaveBeenCalledWith("pdfbook-auth-refresh", expect.any(Function));
+    for (const path of ["/api/books", "/api/tags", "/api/settings"]) {
+      const calls = callsTo(fetchMock, path);
+      expect(calls.map(([, init]) => authHeader(init))).toEqual(["Bearer vencido", "Bearer nuevo"]);
+    }
+  });
+
+  it("si el refresh falla, cierra la sesión local y no reintenta", async () => {
+    const api = await loadApi();
+    api.setAccessToken("vencido");
+    const onExpired = vi.fn();
+    api.setSessionExpiredHandler(onExpired);
+    const fetchMock = mockFetch((path) =>
+      path === "/api/auth/refresh"
+        ? json(401, { error: { code: "INVALID_REFRESH_TOKEN", message: "Tu sesión expiró" } })
+        : unauthorized(),
+    );
+
+    await expect(api.apiFetch("/books")).rejects.toMatchObject({ status: 401 });
+
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "/api/books")).toHaveLength(1);
+    expect(callsTo(fetchMock, "/api/auth/refresh")).toHaveLength(1);
+    // El token se borró de memoria: la próxima llamada va sin Authorization
+    await api.apiFetch("/books").catch(() => undefined);
+    expect(authHeader(callsTo(fetchMock, "/api/books")[1]?.[1])).toBeUndefined();
+  });
+
+  it("si el reintento vuelve a dar 401, no hace un segundo refresh", async () => {
+    const api = await loadApi();
+    api.setAccessToken("vencido");
+    const fetchMock = mockFetch((path) =>
+      path === "/api/auth/refresh" ? json(200, session("nuevo")) : unauthorized(),
+    );
+
+    await expect(api.apiFetch("/books")).rejects.toMatchObject({ status: 401 });
+
+    expect(callsTo(fetchMock, "/api/books")).toHaveLength(2);
+    expect(callsTo(fetchMock, "/api/auth/refresh")).toHaveLength(1);
+  });
+
+  it.each(["/auth/login", "/auth/register", "/auth/refresh"])(
+    "un 401 de %s no dispara un refresh",
+    async (path) => {
+      const api = await loadApi();
+      const onExpired = vi.fn();
+      api.setSessionExpiredHandler(onExpired);
+      const fetchMock = mockFetch(() =>
+        json(401, {
+          error: { code: "INVALID_CREDENTIALS", message: "Email o contraseña incorrectos" },
+        }),
+      );
+
+      await expect(api.apiFetch(path, { method: "POST" })).rejects.toMatchObject({
+        status: 401,
+        error: { code: "INVALID_CREDENTIALS" },
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(locks.request).not.toHaveBeenCalled();
+      expect(onExpired).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("refreshSession", () => {
+  it("dos llamadas a la vez (ej. el doble efecto de StrictMode) hacen un solo pedido", async () => {
+    const api = await loadApi();
+    const fetchMock = mockFetch(async () => {
+      await wait(10);
+      return json(200, session("nuevo"));
+    });
+
+    const [first, second] = await Promise.all([api.refreshSession(), api.refreshSession()]);
+
+    expect(first).toEqual(session("nuevo"));
+    expect(second).toBe(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("devuelve null si no hay sesión (401)", async () => {
+    const api = await loadApi();
+    mockFetch(() =>
+      json(401, { error: { code: "INVALID_REFRESH_TOKEN", message: "Tu sesión expiró" } }),
+    );
+
+    await expect(api.refreshSession()).resolves.toBeNull();
+  });
+
+  it("entre pestañas, los refresh pasan por el lock y nunca se superponen", async () => {
+    // Dos instancias del módulo = dos pestañas que comparten navigator.locks y la cookie
+    const tabA = await loadApi();
+    const tabB = await loadApi();
+    let cookie = 1;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const fetchMock = mockFetch(async () => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      const used = cookie;
+      await wait(10);
+      cookie++; // el server rota la cookie
+      inFlight--;
+      return json(200, session(`token-con-cookie-${used}`));
+    });
+
+    const [a, b] = await Promise.all([tabA.refreshSession(), tabB.refreshSession()]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(maxInFlight).toBe(1);
+    // La segunda pestaña usó la cookie que dejó la primera
+    expect([a?.accessToken, b?.accessToken].sort()).toEqual([
+      "token-con-cookie-1",
+      "token-con-cookie-2",
+    ]);
+  });
+});

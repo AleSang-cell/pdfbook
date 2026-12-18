@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm run test -w @pdfbook/server",
+    "test": "npm run test --workspaces --if-present",
     "db:generate": "npm run db:generate -w @pdfbook/server --",
     "db:migrate": "npm run db:migrate -w @pdfbook/server",
     "db:test:setup": "npm run db:test:setup -w @pdfbook/server",
