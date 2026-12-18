@@ -65,6 +65,9 @@ const networkError = () =>
     message: "No se pudo conectar con el servidor. Revisá tu conexión",
   });
 
+export const isAbortError = (error: unknown) =>
+  error instanceof DOMException && error.name === "AbortError";
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -79,8 +82,8 @@ function buildHeaders(token: string | null, extra?: Record<string, string>) {
   return headers;
 }
 
-/** Un pedido, sin reintentos */
-async function request<T>(path: string, options: ApiFetchOptions, token: string | null) {
+/** Un pedido, sin reintentos. Devuelve la respuesta si es 2xx; si no, ApiRequestError */
+async function send(path: string, options: ApiFetchOptions, token: string | null) {
   const { json, headers: extraHeaders, ...init } = options;
   const headers = buildHeaders(token, extraHeaders);
   if (json !== undefined) headers["Content-Type"] = "application/json";
@@ -95,13 +98,35 @@ async function request<T>(path: string, options: ApiFetchOptions, token: string 
       credentials: "same-origin",
     });
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (isAbortError(error)) throw error;
     throw networkError();
   }
 
   if (!res.ok) throw toApiRequestError(res.status, await res.json().catch(() => null));
+  return res;
+}
+
+async function request<T>(path: string, options: ApiFetchOptions, token: string | null) {
+  const res = await send(path, options, token);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Como request(), pero lee el cuerpo como Blob (portadas, archivos) */
+async function requestBlob(path: string, options: ApiFetchOptions, token: string | null) {
+  // Los errores igual llegan como JSON; el Accept solo dice que el éxito no lo es
+  const res = await send(
+    path,
+    { ...options, headers: { Accept: "*/*", ...options.headers } },
+    token,
+  );
+  try {
+    return await res.blob();
+  } catch (error) {
+    // La conexión se cortó a mitad del cuerpo
+    if (isAbortError(error)) throw error;
+    throw networkError();
+  }
 }
 
 export type ApiUploadOptions = {
@@ -235,6 +260,14 @@ async function withSessionRetry<T>(
 /** Llamada a la API con el access token (con un refresh y un reintento ante un 401) */
 export function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   return withSessionRetry(path, (token) => request<T>(path, options, token));
+}
+
+/**
+ * Pide un binario (ej. una portada) con las mismas reglas que apiFetch: Bearer, un refresh y
+ * un reintento ante un 401, y errores como ApiRequestError.
+ */
+export function apiFetchBlob(path: string, options: ApiFetchOptions = {}): Promise<Blob> {
+  return withSessionRetry(path, (token) => requestBlob(path, options, token));
 }
 
 /**

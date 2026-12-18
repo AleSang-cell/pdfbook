@@ -468,3 +468,83 @@ describe("apiUpload", () => {
     expect(xhrs).toHaveLength(0);
   });
 });
+
+describe("apiFetchBlob", () => {
+  const image = () =>
+    new Response(new Uint8Array([1, 2, 3]), {
+      status: 200,
+      headers: { "Content-Type": "image/webp" },
+    });
+
+  it("pide con el prefijo y el access token, y devuelve el cuerpo como Blob", async () => {
+    const api = await loadApi();
+    api.setAccessToken("token-1");
+    const fetchMock = mockFetch(() => image());
+
+    const blob = await api.apiFetchBlob("/books/b1/cover");
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe("image/webp");
+    expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([1, 2, 3]);
+    const [input, init] = fetchMock.mock.calls[0]!;
+    expect(input).toBe("/api/books/b1/cover");
+    expect(init?.credentials).toBe("same-origin");
+    expect(init?.headers).toMatchObject({ Accept: "*/*", Authorization: "Bearer token-1" });
+  });
+
+  it("ante un 401 renueva la sesión una vez y reintenta con el token nuevo", async () => {
+    const api = await loadApi();
+    api.setAccessToken("vencido");
+    const fetchMock = mockFetch((path, init) => {
+      if (path === "/api/auth/refresh") return json(200, session("nuevo"));
+      return authHeader(init) === "Bearer nuevo" ? image() : unauthorized();
+    });
+
+    await expect(api.apiFetchBlob("/books/b1/cover")).resolves.toBeInstanceOf(Blob);
+
+    expect(callsTo(fetchMock, "/api/auth/refresh")).toHaveLength(1);
+    expect(callsTo(fetchMock, "/api/books/b1/cover").map(([, init]) => authHeader(init))).toEqual([
+      "Bearer vencido",
+      "Bearer nuevo",
+    ]);
+  });
+
+  it("si el refresh falla, cierra la sesión local y rechaza con el 401", async () => {
+    const api = await loadApi();
+    api.setAccessToken("vencido");
+    const onExpired = vi.fn();
+    api.setSessionExpiredHandler(onExpired);
+    mockFetch((path) =>
+      path === "/api/auth/refresh"
+        ? json(401, { error: { code: "INVALID_REFRESH_TOKEN", message: "Sesión vencida" } })
+        : unauthorized(),
+    );
+
+    await expect(api.apiFetchBlob("/books/b1/cover")).rejects.toMatchObject({ status: 401 });
+    expect(onExpired).toHaveBeenCalledOnce();
+  });
+
+  it("convierte las respuestas de error en ApiRequestError", async () => {
+    const api = await loadApi();
+    mockFetch(() => json(404, { error: { code: "NOT_FOUND", message: "No se encontró" } }));
+
+    const error = await api.apiFetchBlob("/books/b1/cover").catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(api.ApiRequestError);
+    expect(error).toMatchObject({ status: 404, error: { code: "NOT_FOUND" } });
+  });
+
+  it("si no hay conexión, da NETWORK_ERROR; si se cancela, deja pasar el AbortError", async () => {
+    const api = await loadApi();
+    mockFetch(() => Promise.reject(new TypeError("Failed to fetch")));
+    await expect(api.apiFetchBlob("/books/b1/cover")).rejects.toMatchObject({
+      status: 0,
+      error: { code: "NETWORK_ERROR" },
+    });
+
+    mockFetch(() => Promise.reject(new DOMException("Cancelado", "AbortError")));
+    await expect(api.apiFetchBlob("/books/b1/cover")).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+});

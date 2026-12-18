@@ -11,6 +11,7 @@ import {
 import { useNavigate } from "react-router";
 import { refreshSession, setAccessToken, setSessionExpiredHandler } from "../lib/api";
 import { loginRequest, logoutRequest, registerRequest } from "../lib/auth-api";
+import { clearCovers } from "../lib/cover-cache";
 import { AuthContext, type AuthContextValue, type AuthStatus } from "./auth-context";
 
 type SessionState = { status: AuthStatus; user: PublicUser | null };
@@ -37,6 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const endSession = useCallback(
     (destination: string) => {
       setAccessToken(null);
+      // Las portadas del usuario no quedan en memoria para el próximo que entre en la pestaña
+      clearCovers();
       startTransition(() => {
         setSession(ANONYMOUS);
         void navigate(destination, { replace: true });
@@ -88,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const current = sessionRef.current;
       if (current.status === "authenticated" && current.user?.id === message.userId) return;
+      // Entró otro usuario desde otra pestaña: las portadas del anterior no le corresponden
+      clearCovers();
       // La cookie nueva ya está en el navegador: se renueva con ella (bajo el lock)
       refreshSession()
         .then((restored) =>
