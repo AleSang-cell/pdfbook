@@ -1,0 +1,155 @@
+# Pruebas manuales de libros y etiquetas (extensión REST Client de VS Code).
+# Con el server corriendo: npm run dev -w @pdfbook/server
+# samples/ tiene un PDF mínimo de una página y una portada WebP de 1×1 para las subidas.
+
+@baseUrl = http://localhost:3000
+@email = prueba@pdfbook.local
+@password = una-contraseña-segura
+
+### Login (si el usuario no existe, crealo con auth.http)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+###
+@token = {{login.response.body.accessToken}}
+
+### Crear una etiqueta (201; 409 si ya existe con cualquier combinación de mayúsculas)
+# @name tag
+POST {{baseUrl}}/tags
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Cuentos"
+}
+
+### Etiquetas del usuario, ordenadas por nombre (200)
+GET {{baseUrl}}/tags
+Authorization: Bearer {{token}}
+
+### Subir un libro (201; 409 DUPLICATE_BOOK con details.bookId si el PDF ya está)
+# @name upload
+POST {{baseUrl}}/books
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=PdfbookBoundary
+
+--PdfbookBoundary
+Content-Disposition: form-data; name="meta"
+
+{"title": "El Aleph", "author": "Jorge Luis Borges", "pageCount": 1, "hasText": true, "tagIds": ["{{tag.response.body.id}}"]}
+--PdfbookBoundary
+Content-Disposition: form-data; name="file"; filename="libro.pdf"
+Content-Type: application/pdf
+
+< ./samples/libro.pdf
+--PdfbookBoundary
+Content-Disposition: form-data; name="cover"; filename="portada.webp"
+Content-Type: image/webp
+
+< ./samples/portada.webp
+--PdfbookBoundary--
+
+###
+@bookId = {{upload.response.body.id}}
+
+### Subir sin portada (400)
+POST {{baseUrl}}/books
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=PdfbookBoundary
+
+--PdfbookBoundary
+Content-Disposition: form-data; name="meta"
+
+{"title": "Sin portada", "pageCount": 1, "hasText": true}
+--PdfbookBoundary
+Content-Disposition: form-data; name="file"; filename="libro.pdf"
+Content-Type: application/pdf
+
+< ./samples/libro.pdf
+--PdfbookBoundary--
+
+### Subir algo que no es un PDF (415)
+POST {{baseUrl}}/books
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=PdfbookBoundary
+
+--PdfbookBoundary
+Content-Disposition: form-data; name="meta"
+
+{"title": "Falso", "pageCount": 1, "hasText": true}
+--PdfbookBoundary
+Content-Disposition: form-data; name="file"; filename="libro.pdf"
+Content-Type: application/pdf
+
+esto no es un PDF
+--PdfbookBoundary
+Content-Disposition: form-data; name="cover"; filename="portada.webp"
+Content-Type: image/webp
+
+< ./samples/portada.webp
+--PdfbookBoundary--
+
+### Biblioteca: últimos leídos primero, después los más nuevos (200)
+GET {{baseUrl}}/books
+Authorization: Bearer {{token}}
+
+### Biblioteca filtrada por etiqueta (200; lista vacía si la etiqueta no es del usuario)
+GET {{baseUrl}}/books?tag={{tag.response.body.id}}
+Authorization: Bearer {{token}}
+
+### Un libro (200; 404 si no existe, no es del usuario o el id no es un UUID)
+GET {{baseUrl}}/books/{{bookId}}
+Authorization: Bearer {{token}}
+
+### Editar título y autor; tagIds reemplaza todas las etiquetas (200)
+PATCH {{baseUrl}}/books/{{bookId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "El Aleph (edición nueva)",
+  "author": null,
+  "tagIds": []
+}
+
+### Editar sin campos (400)
+PATCH {{baseUrl}}/books/{{bookId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Portada (200, image/webp)
+GET {{baseUrl}}/books/{{bookId}}/cover
+Authorization: Bearer {{token}}
+
+### PDF completo (200, Accept-Ranges: bytes)
+GET {{baseUrl}}/books/{{bookId}}/file
+Authorization: Bearer {{token}}
+
+### Primeros 100 bytes del PDF (206 con Content-Range)
+GET {{baseUrl}}/books/{{bookId}}/file
+Authorization: Bearer {{token}}
+Range: bytes=0-99
+
+### Rango fuera del archivo (416)
+GET {{baseUrl}}/books/{{bookId}}/file
+Authorization: Bearer {{token}}
+Range: bytes=100000-100099
+
+### Libro con un id que no es UUID (404)
+GET {{baseUrl}}/books/123
+Authorization: Bearer {{token}}
+
+### Sin token (401)
+GET {{baseUrl}}/books
+
+### Borrar el libro y sus archivos (204)
+DELETE {{baseUrl}}/books/{{bookId}}
+Authorization: Bearer {{token}}
