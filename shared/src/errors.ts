@@ -8,6 +8,8 @@ export const API_ERROR_CODES = [
   "TOO_MANY_REQUESTS",
   "NOT_FOUND",
   "INTERNAL_ERROR",
+  // Solo lo genera el client, cuando no hay respuesta del server
+  "NETWORK_ERROR",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
