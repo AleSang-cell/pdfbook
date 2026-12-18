@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../auth/auth-context";
 import button from "../styles/button.module.css";
 import styles from "./AppHeader.module.css";
 
-export function AppHeader() {
+type AppHeaderProps = {
+  /** Acciones de la página (ej. "Subir"), a la izquierda de la cuenta */
+  actions?: ReactNode;
+};
+
+export function AppHeader({ actions }: AppHeaderProps = {}) {
   const { user, logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -23,6 +28,7 @@ export function AppHeader() {
         PDFBOOK!
       </Link>
       <div className={styles.account}>
+        {actions}
         {user && <span className={styles.user}>{user.name}</span>}
         <button
           type="button"
