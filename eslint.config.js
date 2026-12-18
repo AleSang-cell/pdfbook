@@ -11,6 +11,12 @@ export default defineConfig([
   js.configs.recommended,
   tseslint.configs.recommended,
   {
+    rules: {
+      // Permite parámetros obligatorios que no se usan, ej. el _next del manejador de errores
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+    },
+  },
+  {
     files: ["server/**/*.ts", "*.js", "client/vite.config.ts"],
     languageOptions: { globals: globals.node },
   },

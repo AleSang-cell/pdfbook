@@ -26,7 +26,6 @@ export function notFoundHandler(_req: Request, res: Response) {
 }
 
 // Express reconoce el manejador de errores por tener 4 parámetros
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function errorHandler(error: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (error instanceof HttpError) {
     return send(res, error.status, error.code, error.message);
