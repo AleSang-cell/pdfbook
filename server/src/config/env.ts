@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-// .env de la raíz del monorepo (la ruta vale tanto desde src/ como desde dist/)
-const envFile = fileURLToPath(new URL("../../../.env", import.meta.url));
+// Raíz del monorepo (la ruta vale tanto desde src/ como desde dist/)
+const rootDir = fileURLToPath(new URL("../../../", import.meta.url));
+const envFile = path.join(rootDir, ".env");
 
 // No pisa las variables que ya estén definidas en el entorno
 if (existsSync(envFile)) {
@@ -43,6 +45,13 @@ const envSchema = z.object({
     .int({ error: "debe ser un número entero" })
     .min(1, { error: "debe ser al menos 1" })
     .default(10),
+  // Carpeta de PDFs y portadas. Si es relativa, se toma desde la raíz del monorepo
+  UPLOADS_DIR: z
+    .string()
+    .trim()
+    .min(1, { error: "no puede estar vacía" })
+    .default("uploads")
+    .transform((dir) => path.resolve(rootDir, dir)),
 });
 
 const result = envSchema.safeParse(process.env);

@@ -2,6 +2,7 @@ docs/
 CLAUDE.md
 dist/
 uploads/
+uploads_test/
 package-lock.json
 # Generado por drizzle-kit
 server/drizzle/

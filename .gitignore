@@ -1,6 +1,7 @@
 .env
 node_modules
 uploads
+uploads_test
 dist
 docs/
 CLAUDE.md

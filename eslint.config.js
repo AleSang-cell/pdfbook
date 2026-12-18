@@ -7,7 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["**/dist/", "docs/", "CLAUDE.md", "uploads/"]),
+  globalIgnores(["**/dist/", "docs/", "CLAUDE.md", "uploads/", "uploads_test/"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
