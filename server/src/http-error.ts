@@ -1,23 +1,21 @@
-import type { ApiError } from '@pdfbook/shared';
+import { validate, type ApiError, type FieldErrors } from '@pdfbook/shared';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 export class HttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly fields?: ApiError['fields'],
+    readonly fields?: FieldErrors,
   ) {
     super(message);
   }
 }
 
-export function parseBody<Schema extends z.ZodObject>(schema: Schema, body: unknown) {
-  const result = schema.safeParse(body ?? {});
+export function parseBody<T>(schema: z.ZodType<T>, body: unknown) {
+  const result = validate(schema, body ?? {});
   if (result.success) return result.data;
-
-  const { fieldErrors } = z.flattenError(result.error) as { fieldErrors: ApiError['fields'] };
-  throw new HttpError(400, 'Revisá los datos ingresados', fieldErrors);
+  throw new HttpError(400, 'Revisá los datos ingresados', result.fields);
 }
 
 export const notFoundHandler: RequestHandler = () => {

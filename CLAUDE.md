@@ -6,7 +6,7 @@ La especificación completa (flujos, modelo de datos, endpoints) está en `docs/
 
 ## Estado
 
-Etapa actual: **1**. Actualizá esta línea al cerrar cada etapa.
+Etapa actual: **2**. Actualizá esta línea al cerrar cada etapa.
 
 1. Monorepo, base de datos y autenticación
 2. Subir libros y mostrar la biblioteca
@@ -26,12 +26,13 @@ Monorepo con npm workspaces, todo en TypeScript:
 
 ## Comandos
 
-Desde la raíz. Crealos en la etapa 1 y mantené esta lista al día:
+Desde la raíz. Mantené esta lista al día:
 
+- `docker compose up -d --wait`: PostgreSQL (lo necesitan `dev`, `test` y `db:migrate`)
 - `npm run dev`: cliente y servidor
 - `npm run typecheck`
 - `npm run lint`
-- `npm test`
+- `npm test`: cliente y servidor; usa la base de `TEST_DATABASE_URL` y vacía sus tablas
 - `npm run db:generate` / `npm run db:migrate`: migraciones de Drizzle
 
 ## Convenciones
