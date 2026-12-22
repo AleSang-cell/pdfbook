@@ -1,0 +1,22 @@
+name: pdfbook
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Completá POSTGRES_USER en el .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Completá POSTGRES_PASSWORD en el .env}
+      POSTGRES_DB: pdfbook
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d pdfbook']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
