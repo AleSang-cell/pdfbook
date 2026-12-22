@@ -18,7 +18,7 @@ La definición completa está en [`docs/idea-pdfbook.md`](docs/idea-pdfbook.md).
    cp .env.example .env
    ```
 
-2. Completá el `.env`. Cada variable está explicada en el archivo. Para generar una contraseña sirve `openssl rand -hex 16`.
+2. Completá el `.env`. Cada variable está explicada en el archivo. Para generar la contraseña de PostgreSQL sirve `openssl rand -hex 16`, y para `JWT_SECRET`, `openssl rand -hex 32`.
 
 3. Levantá PostgreSQL. La primera vez también crea `pdfbook`, la base de desarrollo:
 
