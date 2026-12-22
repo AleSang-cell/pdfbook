@@ -1,3 +1,33 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { LibraryScreen } from './screens/LibraryScreen';
+import { LoginScreen } from './screens/LoginScreen';
+import { RegisterScreen } from './screens/RegisterScreen';
+import { UnavailableScreen } from './screens/UnavailableScreen';
+import { WelcomeScreen } from './screens/WelcomeScreen';
+import { useSession } from './session/session-context';
+
 export function App() {
-  return <h1>PDFBOOK!</h1>;
+  const { state } = useSession();
+
+  // Las rutas se montan recién cuando se sabe si hay sesión.
+  if (state.status === 'loading') return <p className="loading">Cargando…</p>;
+  if (state.status === 'unavailable') return <UnavailableScreen />;
+
+  return (
+    <BrowserRouter>
+      {state.status === 'authenticated' ? (
+        <Routes>
+          <Route path="/library" element={<LibraryScreen user={state.user} />} />
+          <Route path="*" element={<Navigate to="/library" replace />} />
+        </Routes>
+      ) : (
+        <Routes>
+          <Route path="/" element={<WelcomeScreen />} />
+          <Route path="/login" element={<LoginScreen />} />
+          <Route path="/register" element={<RegisterScreen />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      )}
+    </BrowserRouter>
+  );
 }
