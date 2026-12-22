@@ -48,7 +48,7 @@ La app queda en <http://localhost:5173>. Vite redirige `/api/*` a Express y le s
 | `npm run dev` | Levanta el cliente y el servidor |
 | `npm run typecheck` | Revisa los tipos de los tres workspaces |
 | `npm run lint` | Corre ESLint |
-| `npm test` | Corre los tests en la base de prueba |
+| `npm test` | Corre los tests del cliente y del servidor (usa la base de prueba) |
 | `npm run db:generate` | Genera una migración a partir de `server/src/db/schema.ts` |
 | `npm run db:migrate` | Aplica las migraciones pendientes en la base de desarrollo |
 
