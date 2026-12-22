@@ -7,14 +7,37 @@ La definición completa está en [`docs/idea-pdfbook.md`](docs/idea-pdfbook.md).
 ## Requisitos
 
 - Node.js 22.22 o posterior
+- Docker con Docker Compose, para PostgreSQL
 
 ## Levantar el proyecto
 
-```bash
-npm install
-cp .env.example .env
-npm run dev
-```
+1. Instalá las dependencias y creá el `.env`:
+
+   ```bash
+   npm install
+   cp .env.example .env
+   ```
+
+2. Completá el `.env`. Cada variable está explicada en el archivo. Para generar una contraseña sirve `openssl rand -hex 16`.
+
+3. Levantá PostgreSQL. La primera vez también crea `pdfbook`, la base de desarrollo:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+4. Creá `pdfbook_test`, la base de prueba (una sola vez):
+
+   ```bash
+   docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" pdfbook_test'
+   ```
+
+5. Aplicá las migraciones en la base de desarrollo y levantá la app:
+
+   ```bash
+   npm run db:migrate
+   npm run dev
+   ```
 
 La app queda en <http://localhost:5173>. Vite redirige `/api/*` a Express y le saca el prefijo: `/api/health` llega al servidor como `/health`.
 
@@ -25,10 +48,18 @@ La app queda en <http://localhost:5173>. Vite redirige `/api/*` a Express y le s
 | `npm run dev` | Levanta el cliente y el servidor |
 | `npm run typecheck` | Revisa los tipos de los tres workspaces |
 | `npm run lint` | Corre ESLint |
-| `npm test` | Corre los tests |
+| `npm test` | Corre los tests en la base de prueba |
+| `npm run db:generate` | Genera una migración a partir de `server/src/db/schema.ts` |
+| `npm run db:migrate` | Aplica las migraciones pendientes en la base de desarrollo |
+
+## Base de datos
+
+- Los tests aplican solos las migraciones en `pdfbook_test` y vacían sus tablas. Si `TEST_DATABASE_URL` y `DATABASE_URL` usan el mismo nombre de base, no arrancan.
+- `docker compose stop` detiene PostgreSQL y conserva los datos.
+- `POSTGRES_USER` y `POSTGRES_PASSWORD` se aplican solo al crear la base por primera vez. Si los cambiás después en el `.env`, PostgreSQL sigue usando los anteriores.
 
 ## Estructura
 
 - `client/`: React y Vite
-- `server/`: Express
+- `server/`: Express, Drizzle y PostgreSQL
 - `shared/`: validaciones y tipos que usan ambos
