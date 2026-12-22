@@ -179,6 +179,3 @@ Regla en todos: el servidor verifica que el recurso pertenezca al usuario del to
 3. El lector (scroll continuo, retomar, temas)
 4. Subrayados y notas
 5. Vista de Notas y etiquetas
-
-## Próximo paso
-Empezar la etapa 1.
