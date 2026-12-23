@@ -3,6 +3,8 @@ import { expect, test } from 'vitest';
 import {
   filterByColor,
   filterByType,
+  getEmptyMessage,
+  groupByPage,
   listAnnotations,
   NO_FILTER,
   type AnnotationFilter,
@@ -43,4 +45,17 @@ test('elegir el mismo color lo quita, y no se combina con los marcadores', () =>
   const bookmarks = filterByType(doubt, 'bookmarks');
   expect(bookmarks).toEqual({ type: 'bookmarks', color: null });
   expect(filterByColor(bookmarks, 'review')).toEqual({ type: 'all', color: 'review' });
+});
+
+test('se separa por página, sin perder el orden', () => {
+  const pages = groupByPage(listAnnotations(annotations, NO_FILTER));
+  expect(pages.map(([page, list]) => [page, list.map(({ id }) => id)])).toEqual([
+    [1, ['primera']],
+    [2, ['marcador', 'suelta', 'arriba', 'abajo']],
+  ]);
+});
+
+test('distingue un libro sin anotaciones de un filtro sin resultados', () => {
+  expect(getEmptyMessage([])).toContain('Todavía no hay');
+  expect(getEmptyMessage(annotations)).toContain('con ese filtro');
 });

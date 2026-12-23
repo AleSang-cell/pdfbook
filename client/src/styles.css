@@ -17,6 +17,13 @@
   --desk-edge: #ded5c2;
   --selected: #dccdae;
 
+  /* Los subrayados. Iguales en los tres temas del lector. */
+  --important: #f0d264;
+  --definition: #b7cd8b;
+  --example: #a4c8da;
+  --doubt: #eaa28b;
+  --review: #c8b0da;
+
   --serif: 'Alegreya', Georgia, serif;
   --sans: 'Alegreya Sans', system-ui, sans-serif;
 
@@ -414,7 +421,7 @@ h1.brand {
 
 .book-actions {
   display: flex;
-  gap: 1.2rem;
+  gap: 1rem;
   margin-top: auto;
 }
 
@@ -563,11 +570,6 @@ h1.brand {
   /* Igual en los tres temas. */
   --ribbon: #97301f;
 
-  --important: #f0d264;
-  --definition: #b7cd8b;
-  --example: #a4c8da;
-  --doubt: #eaa28b;
-  --review: #c8b0da;
   /* Oscurece el fondo y deja ver las letras. */
   --highlight-blend: multiply;
 
@@ -942,11 +944,11 @@ button.outline-title:hover,
 .type-filters,
 .color-filters {
   display: flex;
-  flex: none;
   gap: 0.1rem;
 }
 
-.color-filters {
+.annotations-panel .annotation-filters {
+  flex: none;
   margin-bottom: 0.6rem;
 }
 
@@ -1018,12 +1020,16 @@ button.outline-title:hover,
 }
 
 .annotation-text {
-  display: -webkit-box;
-  overflow: hidden;
+  display: block;
   overflow-wrap: anywhere;
   font-family: var(--serif);
   font-size: 1.05rem;
   white-space: pre-line;
+}
+
+.annotations-panel .annotation-text {
+  display: -webkit-box;
+  overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 6;
 }
@@ -1298,4 +1304,104 @@ button.outline-title:hover,
   border-radius: 6px;
   background: var(--surface);
   box-shadow: 0 6px 24px rgb(51 39 29 / 30%);
+}
+
+.notes-view {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.4rem 2rem 6rem;
+}
+
+.notes-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* La flecha queda afuera de la columna, para que el título se alinee con el texto. */
+.notes-heading .icon-button {
+  margin-left: calc(-44px - 0.5rem);
+}
+
+@media (max-width: 960px) {
+  .notes-heading .icon-button {
+    margin-left: 0;
+  }
+}
+
+.notes-book-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-view h1 {
+  margin-top: 1.4rem;
+  font-size: 3rem;
+  line-height: 1;
+}
+
+/* Quedan a mano al recorrer una lista larga. */
+.notes-view .annotation-filters {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 1.1rem -0.55rem 0;
+  padding: 0.5rem 0;
+  background: var(--background);
+}
+
+.notes-empty {
+  margin-top: 1.6rem;
+}
+
+.notes-page h2 {
+  margin-top: 1.6rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.25rem;
+}
+
+.notes-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes-entry {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.9rem 0;
+}
+
+.notes-entry + .notes-entry {
+  border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.notes-entry-label {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.notes-entry .annotation-text {
+  font-size: 1.15rem;
+}
+
+.notes-alerts {
+  position: fixed;
+  bottom: 1.2rem;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  transform: translateX(-50%);
 }
