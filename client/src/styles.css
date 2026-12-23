@@ -1363,8 +1363,8 @@ button.outline-title:hover,
 }
 
 .notes-page h2 {
-  margin-top: 1.6rem;
-  padding-bottom: 0.4rem;
+  margin: 1.6rem -0.55rem 0;
+  padding: 0 0.55rem 0.4rem;
   border-bottom: 1px solid var(--border);
   font-size: 1.25rem;
 }
@@ -1378,7 +1378,23 @@ button.outline-title:hover,
 .notes-entry {
   display: grid;
   gap: 0.35rem;
-  padding: 0.9rem 0;
+  margin: 0 -0.55rem;
+  padding: 0.9rem 0.55rem;
+  cursor: pointer;
+}
+
+.notes-entry:hover {
+  background: var(--desk);
+}
+
+/* El foco lo recibe el rótulo, pero se abre la entrada entera. */
+.notes-entry:has(.notes-entry-label:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.notes-entry-label:focus-visible {
+  outline: none;
 }
 
 .notes-entry + .notes-entry {
@@ -1386,7 +1402,9 @@ button.outline-title:hover,
 }
 
 .notes-entry-label {
+  justify-self: start;
   font-size: 0.9rem;
+  text-decoration: none;
   color: var(--muted);
 }
 

@@ -14,11 +14,12 @@ import { useHighlighting } from '../annotations/useHighlighting';
 import { fetchBookRange } from '../api/books';
 import { getErrorMessage } from '../api/client';
 import { saveLastColor, saveSettings } from '../api/settings';
+import { getAnnotationTarget } from '../notes/notes-place';
 import { PdfDocument, type OpenDocument } from '../pdf/PdfDocument';
 import { OutlinePanel } from './OutlinePanel';
 import { PageInput } from './PageInput';
 import { PageScroller, type PageScrollerHandle } from './PageScroller';
-import { ReaderBar } from './ReaderBar';
+import { ReaderBar, type BackLink } from './ReaderBar';
 import { ReaderError } from './ReaderError';
 import { SearchBox } from './SearchBox';
 import { getRectBox, getVisibleBox, type PageView } from './page-layout';
@@ -36,6 +37,10 @@ interface ReaderProps {
   book: Book;
   /** Se usan los del primer render. */
   initialSettings: Settings;
+  /** La que hay que mostrar al abrir. Si ya no existe, se retoma la lectura. */
+  annotationId: string | null;
+  onAnnotationOpened: () => void;
+  back: BackLink;
 }
 
 function getDeletedMessage({ type, note }: Notable) {
@@ -43,7 +48,13 @@ function getDeletedMessage({ type, note }: Notable) {
   return note ? 'Borraste el subrayado y su nota.' : 'Borraste el subrayado.';
 }
 
-export function Reader({ book, initialSettings }: ReaderProps) {
+export function Reader({
+  book,
+  initialSettings,
+  annotationId,
+  onAnnotationOpened,
+  back,
+}: ReaderProps) {
   const [settings, setSettings] = useState(initialSettings);
   const latestSettings = useRef(initialSettings);
   /** El que tiene el servidor o se está guardando. `null` si falló. */
@@ -78,6 +89,18 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     onSaveNote: saveNote,
     onRestore: restoreAnnotation,
   });
+  // Para saber dónde empezar hacen falta las anotaciones. Si no se pueden cargar, se retoma la lectura.
+  const isReady =
+    document !== null && (annotationId === null || hasAnnotations || annotationsError !== null);
+  const visited = annotations.find(({ id }) => id === annotationId);
+  const openVisited = useEffectEvent(() => {
+    if (annotationId === null) return;
+    if (visited && visited.type !== 'bookmark') highlighting.open(visited);
+    onAnnotationOpened();
+  });
+  useEffect(() => {
+    if (isReady) openVisited();
+  }, [isReady]);
   const [hasError, setHasError] = useState(false);
   const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
   const isOutlineOpen = openPanel === 'outline';
@@ -214,13 +237,10 @@ export function Reader({ book, initialSettings }: ReaderProps) {
   }
 
   function goToAnnotation(annotation: Annotation) {
-    const { page } = annotation;
-    if (annotation.type === 'highlight') {
-      scroller.current?.reveal({ page, offset: annotation.rects[0]!.y / 100 });
-      scroller.current?.focus();
-    } else {
-      goToPage(page);
-    }
+    const target = getAnnotationTarget(annotation);
+    if (annotation.type === 'highlight') scroller.current?.reveal(target);
+    else scroller.current?.goTo(target);
+    scroller.current?.focus();
     if (annotation.type !== 'bookmark') highlighting.open(annotation);
   }
 
@@ -329,6 +349,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
       <ReaderBar
         ref={bar}
         title={book.title}
+        back={back}
         settings={settings}
         isVisible={isVisible}
         isOutlineOpen={isOutlineOpen}
@@ -399,7 +420,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
           onLinkClick={(destination) => void goToDestination(destination)}
           loading={<p className="loading">Abriendo el libro…</p>}
         >
-          {document && (
+          {isReady && (
             <PageScroller
               ref={scroller}
               pageCount={document.pageCount}
@@ -428,6 +449,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
               onPageClick={highlighting.openAt}
               isClickable={highlighting.hasHighlightAt}
               initialProgress={book.progress}
+              initialVisit={visited ? getAnnotationTarget(visited) : null}
               onCurrentPageChange={setCurrentPage}
               onProgress={saveProgress}
               onScrollbarWidth={setScrollbarWidth}
