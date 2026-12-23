@@ -41,9 +41,14 @@ function getPlace(annotation: Annotation) {
 }
 
 /** Las que cumplen el filtro, en el orden del libro. */
-export function listAnnotations(annotations: readonly Annotation[], filter: AnnotationFilter) {
+export function listAnnotations(
+  annotations: readonly Annotation[],
+  filter: AnnotationFilter,
+  /** Una que se muestra igual, porque se está editando. */
+  editedId: string | null = null,
+) {
   return annotations
-    .filter((annotation) => matches(annotation, filter))
+    .filter((annotation) => annotation.id === editedId || matches(annotation, filter))
     .sort((a, b) => {
       const placeA = getPlace(a);
       const placeB = getPlace(b);

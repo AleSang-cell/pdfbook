@@ -7,7 +7,7 @@ import { HighlightLayer } from '../annotations/HighlightLayer';
 import { HighlightMenu } from '../annotations/HighlightMenu';
 import { MarginNotes } from '../annotations/MarginNotes';
 import { NoteEditor } from '../annotations/NoteEditor';
-import { getNoteAnchor, type Notable } from '../annotations/notes';
+import { getDeletedMessage, getNoteAnchor } from '../annotations/notes';
 import { UndoNotice } from '../annotations/UndoNotice';
 import { useAnnotations } from '../annotations/useAnnotations';
 import { useHighlighting } from '../annotations/useHighlighting';
@@ -41,11 +41,6 @@ interface ReaderProps {
   annotationId: string | null;
   onAnnotationOpened: () => void;
   back: BackLink;
-}
-
-function getDeletedMessage({ type, note }: Notable) {
-  if (type === 'page_note') return 'Borraste la nota.';
-  return note ? 'Borraste el subrayado y su nota.' : 'Borraste el subrayado.';
 }
 
 export function Reader({

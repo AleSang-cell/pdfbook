@@ -2,7 +2,7 @@ import type { HighlightColor } from '@pdfbook/shared';
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
 import type { Box } from '../pdf/selected-text';
-import { COLOR_LABELS } from './highlights';
+import { ColorOptions } from './ColorOptions';
 import { getMenuPosition } from './menu-position';
 import { NoteIcon } from './NoteIcon';
 import { useElementSize } from './useElementSize';
@@ -49,22 +49,7 @@ export function HighlightMenu({
       // Un clic en el menú no tiene que perder la selección ni el foco de la lectura.
       onMouseDown={(event) => event.preventDefault()}
     >
-      {COLOR_LABELS.map(([color, label]) => {
-        const isCurrent = color === currentColor;
-        return (
-          <button
-            key={color}
-            className={isCurrent ? 'color-option current' : 'color-option'}
-            type="button"
-            title={isNew && isCurrent ? `${label} (H)` : undefined}
-            aria-pressed={isNew ? undefined : isCurrent}
-            onClick={() => onPickColor(color)}
-          >
-            <span className="swatch" data-color={color} />
-            {label}
-          </button>
-        );
-      })}
+      <ColorOptions currentColor={currentColor} isNew={isNew} onPick={onPickColor} />
       <span className="menu-divider" />
       <button className="menu-action" type="button" title="Nota (N)" onClick={onNote}>
         <NoteIcon />

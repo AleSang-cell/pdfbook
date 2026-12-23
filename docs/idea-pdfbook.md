@@ -77,7 +77,9 @@ Casos borde:
 2. "Notas" abre una vista sin el PDF (`/books/:id/notes`) con todas las anotaciones ordenadas por página y los textos enteros. Se ve siempre en claro: los temas son del lector.
 3. Filtros por color y por tipo, los mismos que en el panel del lector.
 4. Clic en una anotación abre el lector en ese lugar, con su menú (subrayado) o su nota (nota suelta), como desde el panel. Mirarla no cambia por dónde iba la lectura: la posición se guarda recién al moverse por el libro. La flecha del lector vuelve a Notas, con el mismo filtro y en la misma anotación.
-5. Se pueden editar o borrar notas desde ahí.
+5. Se pueden editar o borrar desde ahí los subrayados y las notas sueltas; los marcadores, no:
+   - **Editar** abre la nota en su lugar de la lista, con las mismas teclas que en el lector, y con los colores si es un subrayado. A uno sin nota se le puede agregar. Cambiar el color no cambia el que usa `H`.
+   - **Borrar** es inmediato, con "Deshacer". En un subrayado borra también su nota; para sacar solo la nota, se vacía.
 
 ## Extras para después
 - Exportar las notas de un libro a Markdown
