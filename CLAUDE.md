@@ -9,7 +9,7 @@ La especificación completa (flujos, modelo de datos, endpoints) está en `docs/
 Etapa actual: **2**. Actualizá esta línea al cerrar cada etapa.
 
 1. Monorepo, base de datos y autenticación
-2. Subir libros y mostrar la biblioteca
+2. Subir libros, mostrar la biblioteca, corregir título y autor, y borrar
 3. Lector (scroll continuo, retomar, temas)
 4. Subrayados y notas
 5. Vista de Notas y etiquetas
@@ -48,8 +48,8 @@ Desde la raíz. Mantené esta lista al día:
 - `<img>` y los enlaces directos no mandan el header `Authorization`: pedí portadas y PDFs con `fetch` o con las opciones de headers de react-pdf.
 
 **Archivos**
-- PDFs y portadas van a disco en `uploads/<userId>/<bookId>.{pdf,webp}`; en la base, solo las rutas. Nunca uses el nombre original del archivo.
-- Metadatos, detección de texto y portada se generan en el navegador antes de subir. No agregues librerías de renderizado de PDF al servidor.
+- PDFs y portadas van a disco en `uploads/<userId>/<bookId>.{pdf,jpg}`; en la base, solo las rutas. Nunca uses el nombre original del archivo.
+- Metadatos, detección de texto, hash y portada (JPEG) se generan en el navegador antes de subir. El servidor recalcula el hash y decide si es un duplicado. No agregues librerías de renderizado de PDF al servidor.
 - El PDF se sirve con soporte de HTTP Range.
 - `uploads/` y `.env` no se commitean.
 
