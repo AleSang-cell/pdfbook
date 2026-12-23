@@ -2,6 +2,7 @@ import { sessionSchema } from '@pdfbook/shared';
 import { SignJWT } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
+import { REFRESH_TOKEN_DURATION_MS } from '../src/auth/refresh-token';
 import { refreshTokens, users } from '../src/db/schema';
 import { createTestApp, TEST_JWT_SECRET } from './test-app';
 
@@ -156,6 +157,39 @@ describe('POST /auth/refresh', () => {
     await request(app).get('/auth/me').set('Authorization', `Bearer ${accessToken}`).expect(200);
   });
 
+  test('vuelve a contar los 30 días en la base y en la cookie, sin rotar el token', async () => {
+    const { agent, response } = await registerAna();
+    const cookie = response.get('Set-Cookie')![0]!.split(';')[0]!;
+    const [original] = await db.select().from(refreshTokens);
+    await db.update(refreshTokens).set({ expiresAt: new Date(Date.now() + 60_000) });
+
+    const before = Date.now();
+    const refresh = await agent.post('/auth/refresh').expect(200);
+    const after = Date.now();
+
+    const renewedCookie = refresh.get('Set-Cookie')![0]!;
+    expect(renewedCookie.split(';')[0]).toBe(cookie);
+    expect(renewedCookie).toContain('Max-Age=2592000');
+    expect(renewedCookie).toContain('HttpOnly');
+    expect(renewedCookie).toContain('SameSite=Strict');
+
+    const [renewed] = await db.select().from(refreshTokens);
+    expect(renewed!.tokenHash).toBe(original!.tokenHash);
+    expect(renewed!.expiresAt.getTime()).toBeGreaterThanOrEqual(before + REFRESH_TOKEN_DURATION_MS);
+    expect(renewed!.expiresAt.getTime()).toBeLessThanOrEqual(after + REFRESH_TOKEN_DURATION_MS);
+  });
+
+  test('no renueva las otras sesiones', async () => {
+    const { agent } = await registerAna();
+    await request(app).post('/auth/login').send(ana).expect(200);
+    const soon = new Date(Date.now() + 60_000);
+    await db.update(refreshTokens).set({ expiresAt: soon });
+    await agent.post('/auth/refresh').expect(200);
+
+    const tokens = await db.select().from(refreshTokens);
+    expect(tokens.filter(({ expiresAt }) => expiresAt.getTime() === soon.getTime())).toHaveLength(1);
+  });
+
   test('rechaza la petición sin cookie', async () => {
     await request(app).post('/auth/refresh').expect(401);
   });
@@ -164,7 +198,8 @@ describe('POST /auth/refresh', () => {
     const { agent } = await registerAna();
     await db.update(refreshTokens).set({ expiresAt: new Date(Date.now() - 1000) });
 
-    await agent.post('/auth/refresh').expect(401);
+    const response = await agent.post('/auth/refresh').expect(401);
+    expect(response.get('Set-Cookie')).toBeUndefined();
   });
 });
 

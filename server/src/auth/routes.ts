@@ -9,8 +9,8 @@ import { hashPassword, verifyPassword } from './passwords';
 import {
   createRefreshToken,
   deleteRefreshToken,
-  findUserByRefreshToken,
   REFRESH_TOKEN_DURATION_MS,
+  renewRefreshToken,
 } from './refresh-token';
 import { getUserId, unauthorized } from './require-auth';
 
@@ -45,13 +45,13 @@ export function createAuthRouter({
     return { accessToken: await accessTokens.sign(user.id), user: toPublicUser(user) };
   }
 
+  function setRefreshCookie(res: Response, token: string) {
+    res.cookie(REFRESH_COOKIE, token, { ...cookieOptions, maxAge: REFRESH_TOKEN_DURATION_MS });
+  }
+
   async function startSession(res: Response, user: User) {
     const session = await createSession(user);
-    const refreshToken = await createRefreshToken(db, user.id);
-    res.cookie(REFRESH_COOKIE, refreshToken, {
-      ...cookieOptions,
-      maxAge: REFRESH_TOKEN_DURATION_MS,
-    });
+    setRefreshCookie(res, await createRefreshToken(db, user.id));
     return session;
   }
 
@@ -94,10 +94,12 @@ export function createAuthRouter({
 
   router.post('/refresh', async (req, res) => {
     const token = readRefreshToken(req.cookies);
-    const user = token ? await findUserByRefreshToken(db, token) : undefined;
-    if (!user) throw unauthorized();
+    const user = token ? await renewRefreshToken(db, token) : undefined;
+    if (!token || !user) throw unauthorized();
 
-    res.json(await createSession(user));
+    const session = await createSession(user);
+    setRefreshCookie(res, token);
+    res.json(session);
   });
 
   router.post('/logout', async (req, res) => {

@@ -10,30 +10,42 @@ function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function getNewExpiration() {
+  return new Date(Date.now() + REFRESH_TOKEN_DURATION_MS);
+}
+
 export async function createRefreshToken(db: Database, userId: string) {
   const token = randomBytes(32).toString('base64url');
-  const now = new Date();
 
   await db
     .delete(refreshTokens)
-    .where(and(eq(refreshTokens.userId, userId), lte(refreshTokens.expiresAt, now)));
+    .where(and(eq(refreshTokens.userId, userId), lte(refreshTokens.expiresAt, new Date())));
   await db.insert(refreshTokens).values({
     userId,
     tokenHash: hashToken(token),
-    expiresAt: new Date(now.getTime() + REFRESH_TOKEN_DURATION_MS),
+    expiresAt: getNewExpiration(),
   });
 
   return token;
 }
 
-export async function findUserByRefreshToken(db: Database, token: string) {
+/**
+ * Vuelve a contar los 30 días de un token vigente y devuelve su usuario.
+ * El token no cambia: con varias pestañas abiertas, rotarlo podría cerrarle la sesión a otra.
+ */
+export async function renewRefreshToken(db: Database, token: string) {
   const [row] = await db
-    .select({ user: users })
-    .from(refreshTokens)
-    .innerJoin(users, eq(users.id, refreshTokens.userId))
+    .update(refreshTokens)
+    .set({ expiresAt: getNewExpiration() })
+    .from(users)
     .where(
-      and(eq(refreshTokens.tokenHash, hashToken(token)), gt(refreshTokens.expiresAt, new Date())),
-    );
+      and(
+        eq(users.id, refreshTokens.userId),
+        eq(refreshTokens.tokenHash, hashToken(token)),
+        gt(refreshTokens.expiresAt, new Date()),
+      ),
+    )
+    .returning({ user: users });
   return row?.user;
 }
 
