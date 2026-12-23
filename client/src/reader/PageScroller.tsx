@@ -3,14 +3,18 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type Ref,
 } from 'react';
+import type { PageTarget } from '../pdf/destination';
 import type { PageSize } from '../pdf/page-size';
 import { PdfPage } from '../pdf/PdfDocument';
 import {
+  BAR_HEIGHT,
   createPageLayout,
   findCurrentPage,
   findPagesBetween,
@@ -18,10 +22,20 @@ import {
   getReadingProgress,
   getScrollTop,
   moveScroll,
+  PAGE_GAP,
   type PageLayout,
 } from './page-layout';
 
+/** Lo que se busca queda debajo de la barra, no tapado por ella. */
+const TARGET_MARGIN = BAR_HEIGHT + PAGE_GAP;
+
+export interface PageScrollerHandle {
+  goTo: (target: PageTarget) => void;
+  focus: () => void;
+}
+
 interface PageScrollerProps {
+  ref: Ref<PageScrollerHandle>;
   pageCount: number;
   firstPageSize: PageSize;
   /** Dónde empezar. Se usa la del primer render. */
@@ -29,6 +43,8 @@ interface PageScrollerProps {
   onCurrentPageChange: (page: number) => void;
   /** Se llama al abrir y en cada movimiento. */
   onProgress: (progress: ReadingProgress) => void;
+  /** Lo que ocupa la barra de scroll del navegador, que depende del sistema. */
+  onScrollbarWidth: (width: number) => void;
 }
 
 interface Viewport {
@@ -39,40 +55,50 @@ interface Viewport {
 
 /** Scroll continuo. Solo existen en el DOM las páginas visibles y las que están por aparecer. */
 export function PageScroller({
+  ref,
   pageCount,
   firstPageSize,
   initialProgress,
   onCurrentPageChange,
   onProgress,
+  onScrollbarWidth,
 }: PageScrollerProps) {
-  const ref = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   /** `null` hasta medir el espacio disponible. */
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [knownSizes, setKnownSizes] = useState<ReadonlyMap<number, PageSize>>(new Map());
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
 
   const pageWidth = viewport && getPageWidth(viewport.width);
   const layout = useMemo(
     () =>
       pageWidth === null
         ? null
-        : createPageLayout({ pageCount, pageWidth, knownSizes, estimatedSize: firstPageSize }),
+        : createPageLayout({
+            pageCount,
+            pageWidth,
+            topInset: BAR_HEIGHT,
+            knownSizes,
+            estimatedSize: firstPageSize,
+          }),
     [pageCount, pageWidth, knownSizes, firstPageSize],
   );
 
   /**
-   * La posición a retomar, hasta que se scrollea por primera vez. Las páginas de alrededor pueden
-   * cambiar de tamaño al cargarse: mientras tanto se vuelve siempre al lugar guardado.
+   * El lugar a retomar o al que se saltó, hasta que se scrollea. Las páginas de alrededor pueden
+   * cambiar de tamaño al cargarse: mientras tanto se vuelve siempre a ese lugar.
    */
-  const resuming = useRef(initialProgress);
+  const destination = useRef(initialProgress && { progress: initialProgress, margin: 0 });
   /** El último scroll que puso el lector, para distinguirlo del de la persona. */
   const ownScrollTop = useRef(0);
 
   const readViewport = useCallback(() => {
-    const element = ref.current;
+    const element = scrollerRef.current;
     if (!element) return;
     const { scrollTop, clientWidth, clientHeight } = element;
-    if (Math.abs(scrollTop - ownScrollTop.current) > 1) resuming.current = null;
+    if (Math.abs(scrollTop - ownScrollTop.current) > 1) destination.current = null;
     setViewport({ scrollTop, width: clientWidth, height: clientHeight });
+    setScrollbarWidth(element.offsetWidth - clientWidth);
   }, []);
 
   // Calcula el lugar antes de renderizar, así no se cargan las primeras páginas para nada.
@@ -81,6 +107,7 @@ export function PageScroller({
     const firstLayout = createPageLayout({
       pageCount,
       pageWidth: getPageWidth(width),
+      topInset: BAR_HEIGHT,
       knownSizes,
       estimatedSize: firstPageSize,
     });
@@ -89,7 +116,7 @@ export function PageScroller({
   });
 
   useLayoutEffect(() => {
-    const element = ref.current;
+    const element = scrollerRef.current;
     if (!element) return;
     // Para poder scrollear con el teclado sin hacer clic antes.
     element.focus({ preventScroll: true });
@@ -99,23 +126,44 @@ export function PageScroller({
     return () => observer.disconnect();
   }, [readViewport]);
 
+  const scrollToDestination = useCallback((pages: PageLayout) => {
+    const element = scrollerRef.current;
+    if (!element || !destination.current) return;
+    const { progress, margin } = destination.current;
+    element.scrollTop = getScrollTop(pages, progress, element.clientHeight, margin);
+    // El navegador puede redondearlo.
+    ownScrollTop.current = element.scrollTop;
+    readViewport();
+  }, [readViewport]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      goTo({ page, offset }) {
+        destination.current = {
+          progress: { lastPage: page, lastPosition: offset },
+          margin: TARGET_MARGIN,
+        };
+        if (layout) scrollToDestination(layout);
+      },
+      focus: () => scrollerRef.current?.focus({ preventScroll: true }),
+    }),
+    [layout, scrollToDestination],
+  );
+
   // Si cambia el tamaño de alguna página, corrige el scroll antes de que se vea el salto.
   const previousLayout = useRef<PageLayout>(null);
   const keepPosition = useEffectEvent((next: PageLayout) => {
-    const element = ref.current;
+    const element = scrollerRef.current;
     const previous = previousLayout.current;
     previousLayout.current = next;
     if (!element || !viewport) return;
 
-    if (!previous || resuming.current) {
-      element.scrollTop = resuming.current
-        ? getScrollTop(next, resuming.current, viewport.height)
-        : viewport.scrollTop;
-      // El navegador puede redondearlo.
-      ownScrollTop.current = element.scrollTop;
-      readViewport();
+    if (destination.current) {
+      scrollToDestination(next);
       return;
     }
+    if (!previous) return;
 
     // Si el contenido se achicó, el navegador ya pudo haber recortado el scroll.
     const limit = element.scrollHeight - element.clientHeight;
@@ -138,11 +186,16 @@ export function PageScroller({
   }, [currentPage]);
 
   const notifyProgress = useEffectEvent((pages: PageLayout, { scrollTop, height }: Viewport) => {
-    onProgress(resuming.current ?? getReadingProgress(pages, scrollTop, height));
+    // Al retomar se informa la posición guardada tal cual, para que no se corra al redondear.
+    const resumed = destination.current?.margin === 0 ? destination.current.progress : null;
+    onProgress(resumed ?? getReadingProgress(pages, scrollTop, height));
   });
   useEffect(() => {
     if (layout && viewport) notifyProgress(layout, viewport);
   }, [layout, viewport]);
+
+  const notifyScrollbarWidth = useEffectEvent(onScrollbarWidth);
+  useEffect(() => notifyScrollbarWidth(scrollbarWidth), [scrollbarWidth]);
 
   const handleSize = useCallback(
     (page: number, size: PageSize) => {
@@ -157,7 +210,7 @@ export function PageScroller({
 
   return (
     <div
-      ref={ref}
+      ref={scrollerRef}
       className="page-scroller"
       role="region"
       aria-label="Páginas del libro"

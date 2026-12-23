@@ -18,6 +18,7 @@ function layoutOf(pageCount: number, knownSizes: [number, PageSize][] = [], page
   return createPageLayout({
     pageCount,
     pageWidth,
+    topInset: 0,
     knownSizes: new Map(knownSizes),
     estimatedSize: PORTRAIT,
   });
@@ -36,6 +37,15 @@ test('ubica las páginas con su tamaño real, o el estimado si no se conoce', ()
     heights: [200, 50, 200],
     totalHeight: 522,
   });
+});
+
+test('deja lugar arriba para la barra', () => {
+  const options = { pageCount: 2, pageWidth: 100, knownSizes: new Map(), estimatedSize: PORTRAIT };
+
+  const { tops, totalHeight } = createPageLayout({ ...options, topInset: 52 });
+
+  expect(tops).toEqual([70, 288]);
+  expect(totalHeight).toBe(506);
 });
 
 describe('findPagesBetween', () => {
@@ -101,6 +111,15 @@ describe('posición de lectura', () => {
     expect(getScrollTop(wide, { lastPage: 3, lastPosition: 0.5 }, viewportHeight)).toBe(
       wide.tops[2]! + 200,
     );
+  });
+
+  test('deja un margen antes del lugar al que se salta', () => {
+    const layout = layoutOf(5);
+
+    expect(getScrollTop(layout, { lastPage: 3, lastPosition: 0 }, viewportHeight, 70)).toBe(
+      layout.tops[2]! - 70,
+    );
+    expect(getScrollTop(layout, { lastPage: 1, lastPosition: 0 }, viewportHeight, 70)).toBe(0);
   });
 
   test('nunca se pasa de los límites que acepta el servidor', () => {
