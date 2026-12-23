@@ -18,7 +18,11 @@ export function createSettingsRouter({ db, requireAuth }: SettingsRouterOptions)
 
   router.get('/', async (_req, res) => {
     const [row] = await db
-      .select({ theme: userSettings.theme, zoom: userSettings.zoom })
+      .select({
+        theme: userSettings.theme,
+        zoom: userSettings.zoom,
+        lastColor: userSettings.lastColor,
+      })
       .from(userSettings)
       .where(eq(userSettings.userId, getUserId(res)));
     // La fila se crea recién cuando se cambia algo.

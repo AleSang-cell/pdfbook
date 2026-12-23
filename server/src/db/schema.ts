@@ -48,6 +48,7 @@ export const userSettings = pgTable('user_settings', {
     .references(() => users.id, { onDelete: 'cascade' }),
   theme: text('theme', { enum: THEMES }).notNull(),
   zoom: text('zoom', { enum: ZOOM_MODES }).notNull(),
+  lastColor: text('last_color', { enum: HIGHLIGHT_COLORS }).notNull().default('important'),
 });
 
 export const books = pgTable(
