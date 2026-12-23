@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { removeControlCharacters } from './text';
 
 const MB = 1024 * 1024;
 export const MAX_PDF_SIZE = 100 * MB;
@@ -7,11 +8,6 @@ export const MAX_COVER_SIZE = 2 * MB;
 
 export const TITLE_MAX_LENGTH = 300;
 export const AUTHOR_MAX_LENGTH = 200;
-
-/** Los metadatos de un PDF pueden traer caracteres de control, y PostgreSQL no acepta el nulo. */
-function removeControlCharacters(value: string) {
-  return value.replace(/\p{Cc}+/gu, ' ');
-}
 
 const titleSchema = z
   .string('Ingresá el título')

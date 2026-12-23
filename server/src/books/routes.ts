@@ -5,14 +5,14 @@ import {
   updateBookSchema,
   type Book,
 } from '@pdfbook/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { Router, type RequestHandler } from 'express';
-import { z } from 'zod';
 import { getUserId } from '../auth/require-auth';
 import type { Database } from '../db/client';
 import { books } from '../db/schema';
 import { HttpError, parseBody } from '../http-error';
 import { hashFile, type BookFiles } from './files';
+import { bookNotFound, isOwnBook } from './own-book';
 import { createReceiveUpload, discardUploadedFiles, readUploadedFiles } from './upload';
 
 interface BooksRouterOptions {
@@ -43,15 +43,6 @@ function toPublicBook(book: typeof books.$inferSelect): Book {
     createdAt: createdAt.toISOString(),
     progress: toPublicProgress(book),
   };
-}
-
-// Un libro ajeno responde lo mismo que uno inexistente, para no revelar que existe.
-const bookNotFound = () => new HttpError(404, 'No encontramos ese libro');
-
-function isOwnBook(userId: string, bookId: string) {
-  // PostgreSQL falla al comparar un uuid con un texto que no lo es.
-  if (!z.uuid().safeParse(bookId).success) throw bookNotFound();
-  return and(eq(books.id, bookId), eq(books.userId, userId));
 }
 
 export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOptions) {
