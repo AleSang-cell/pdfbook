@@ -1,6 +1,8 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Document, Page, pdfjs, type DocumentProps, type PageProps } from 'react-pdf';
+import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
+import { getDestinationTop, toOutline, type OutlineItem, type PageTarget } from './destination';
 import { getCanvasPixelRatio, type PageSize } from './page-size';
 import { PDFJS_ASSET_OPTIONS, PDFJS_WORKER_URL } from './pdfjs-assets';
 import { createRangeLoader } from './range-loader';
@@ -18,11 +20,38 @@ const OPTIONS = {
 type LoadedDocument = Parameters<NonNullable<DocumentProps['onLoadSuccess']>>[0];
 type LoadedPage = Parameters<NonNullable<PageProps['onLoadSuccess']>>[0];
 
+export interface OpenDocument {
+  pageCount: number;
+  firstPageSize: PageSize;
+  loadOutline: () => Promise<OutlineItem[]>;
+  /** `null` si el destino no existe. */
+  findTarget: (destination: unknown) => Promise<PageTarget | null>;
+}
+
 export type LoadRange = (begin: number, end: number, signal: AbortSignal) => Promise<ArrayBuffer>;
 
 function getPageSize(page: Pick<LoadedPage, 'getViewport'>): PageSize {
   const { width, height } = page.getViewport({ scale: 1 });
   return { width, height };
+}
+
+async function findTarget(document: LoadedDocument, destination: unknown) {
+  const explicit =
+    typeof destination === 'string' ? await document.getDestination(destination) : destination;
+  if (!Array.isArray(explicit)) return null;
+
+  const [pageRef] = explicit as unknown[];
+  const pageIndex =
+    typeof pageRef === 'number'
+      ? pageRef
+      : await document.getPageIndex(pageRef as Parameters<typeof document.getPageIndex>[0]);
+  if (pageIndex < 0 || pageIndex >= document.numPages) return null;
+
+  const top = getDestinationTop(explicit);
+  if (top === null) return { page: pageIndex + 1, offset: 0 };
+  const viewport = (await document.getPage(pageIndex + 1)).getViewport({ scale: 1 });
+  const y = viewport.convertToViewportPoint(0, top)[1] as number;
+  return { page: pageIndex + 1, offset: Math.min(1, Math.max(0, y / viewport.height)) };
 }
 
 interface RangeSourceOptions {
@@ -60,10 +89,12 @@ interface PdfDocumentProps {
   fileSize: number;
   /** Se usa la del primer render: para abrir otro archivo hay que cambiar la `key`. */
   loadRange: LoadRange;
-  onLoad: (document: { pageCount: number; firstPageSize: PageSize }) => void;
+  onLoad: (document: OpenDocument) => void;
   onError: (error: unknown) => void;
   /** Falló la descarga de una parte. Con `retry` sigue desde donde quedó. */
   onDownloadError: (error: unknown, retry: () => void) => void;
+  /** Clic en un enlace a otro lugar del libro. */
+  onLinkClick: (destination: unknown) => void;
   /** Se muestra mientras se abre. */
   loading: ReactNode;
   children: ReactNode;
@@ -76,6 +107,7 @@ export function PdfDocument({
   onLoad,
   onError,
   onDownloadError,
+  onLinkClick,
   loading,
   children,
 }: PdfDocumentProps) {
@@ -88,10 +120,21 @@ export function PdfDocument({
     return created;
   });
 
+  // react-pdf se queda con la función del primer render, así que lee la última desde acá.
+  const latestOnLinkClick = useRef(onLinkClick);
+  useEffect(() => {
+    latestOnLinkClick.current = onLinkClick;
+  });
+
   async function handleLoad(document: LoadedDocument) {
     try {
       const firstPage = await document.getPage(1);
-      onLoad({ pageCount: document.numPages, firstPageSize: getPageSize(firstPage) });
+      onLoad({
+        pageCount: document.numPages,
+        firstPageSize: getPageSize(firstPage),
+        loadOutline: async () => toOutline(await document.getOutline()),
+        findTarget: (destination) => findTarget(document, destination),
+      });
     } catch (error) {
       onError(error);
     }
@@ -107,11 +150,16 @@ export function PdfDocument({
       error=""
       onLoadSuccess={(document) => void handleLoad(document)}
       onLoadError={onError}
+      onItemClick={({ dest }) => latestOnLinkClick.current(dest)}
+      externalLinkTarget="_blank"
     >
       {children}
     </Document>
   );
 }
+
+const keepLinks: NonNullable<PageProps['filterAnnotations']> = ({ annotations }) =>
+  annotations.filter(({ subtype }) => subtype === 'Link');
 
 interface PdfPageProps {
   pageNumber: number;
@@ -139,8 +187,8 @@ export const PdfPage = memo(function PdfPage({ pageNumber, width, height, onSize
       pageNumber={pageNumber}
       width={width}
       devicePixelRatio={getCanvasPixelRatio({ width, height }, window.devicePixelRatio)}
-      // Los enlaces del PDF necesitan poder saltar de página.
-      renderAnnotationLayer={false}
+      // Las demás anotaciones ya están dibujadas en la página.
+      filterAnnotations={keepLinks}
       suspense={false}
       loading=""
       error={<p className="page-error muted">No pudimos mostrar esta página.</p>}

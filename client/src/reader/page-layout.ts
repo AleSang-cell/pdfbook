@@ -1,8 +1,10 @@
 import type { ReadingProgress } from '@pdfbook/shared';
 import type { PageSize } from '../pdf/page-size';
 
+/** La barra va por encima de las páginas: al ocultarse no las mueve. */
+export const BAR_HEIGHT = 52;
 /** Espacio entre páginas, y antes de la primera y después de la última. */
-const PAGE_GAP = 18;
+export const PAGE_GAP = 18;
 const PAGE_MAX_WIDTH = 900;
 const SIDE_MARGIN = 24;
 
@@ -22,6 +24,8 @@ export function getPageWidth(availableWidth: number) {
 interface PageLayoutOptions {
   pageCount: number;
   pageWidth: number;
+  /** Espacio libre arriba de todo, además del que hay entre páginas. */
+  topInset: number;
   /** Las páginas ya cargadas. */
   knownSizes: ReadonlyMap<number, PageSize>;
   /** Para las demás. Medirlas todas al abrir sería lento en un libro largo. */
@@ -31,12 +35,13 @@ interface PageLayoutOptions {
 export function createPageLayout({
   pageCount,
   pageWidth,
+  topInset,
   knownSizes,
   estimatedSize,
 }: PageLayoutOptions): PageLayout {
   const tops: number[] = [];
   const heights: number[] = [];
-  let top = PAGE_GAP;
+  let top = topInset + PAGE_GAP;
   for (let page = 1; page <= pageCount; page += 1) {
     const { width, height } = knownSizes.get(page) ?? estimatedSize;
     const pageHeight = (pageWidth * height) / width;
@@ -96,14 +101,15 @@ export function getReadingProgress(
   return { lastPage, lastPosition: Math.min(1, Math.max(-1, position)) };
 }
 
-/** El scroll que corresponde a una posición guardada. */
+/** El scroll que corresponde a una posición, dejando `margin` píxeles antes de ella. */
 export function getScrollTop(
   { tops, heights, totalHeight }: PageLayout,
   { lastPage, lastPosition }: ReadingProgress,
   viewportHeight: number,
+  margin = 0,
 ) {
   const index = Math.min(lastPage, tops.length) - 1;
-  const scrollTop = tops[index]! + lastPosition * heights[index]!;
+  const scrollTop = tops[index]! + lastPosition * heights[index]! - margin;
   return Math.max(0, Math.min(scrollTop, totalHeight - viewportHeight));
 }
 

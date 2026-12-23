@@ -555,20 +555,35 @@ h1.brand {
 }
 
 .reader {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  position: relative;
   height: 100vh;
+  overflow: hidden;
   background: var(--desk);
 }
 
+/* Tapa las páginas en vez de correrlas, y deja libre la barra de scroll del navegador. */
 .reader-bar {
+  position: absolute;
+  inset: 0 var(--scrollbar-width) auto 0;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 1.2rem;
-  min-height: 52px;
   padding: 0 1rem;
   background: var(--background);
+  transition: transform 200ms;
+}
+
+/* Sigue en el orden del teclado: al recibir el foco, vuelve a aparecer. */
+.reader-bar.hidden {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-bar {
+    transition: none;
+  }
 }
 
 .reader-heading {
@@ -593,18 +608,148 @@ h1.brand {
   place-items: center;
   width: 44px;
   height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: 4px;
   color: var(--text);
+  background: none;
+  cursor: pointer;
 }
 
-.icon-button:hover {
+.icon-button:hover,
+.icon-button[aria-expanded='true'] {
   color: var(--text);
   background: var(--selected);
 }
 
-.reader-content {
+.icon-button:disabled {
+  opacity: 0.5;
+  background: none;
+  cursor: default;
+}
+
+.reader-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.page-input {
   position: relative;
-  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-input input {
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  text-align: center;
+  color: var(--text);
+  background: none;
+}
+
+.page-input input[aria-invalid] {
+  border-color: var(--error);
+}
+
+.page-input-error {
+  position: absolute;
+  top: calc(100% + 0.7rem);
+  left: 50%;
+  padding: 0.5rem 0.9rem;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(51 39 29 / 30%);
+  transform: translateX(-50%);
+}
+
+.outline-panel {
+  position: absolute;
+  inset: 52px var(--scrollbar-width) 0 auto;
+  z-index: 1;
+  width: 21rem;
+  padding: 1.4rem 1rem;
+  overflow-y: auto;
+  background: var(--background);
+  box-shadow: -6px 0 24px rgb(51 39 29 / 18%);
+}
+
+.outline-panel:focus {
+  outline: none;
+}
+
+.outline-panel h2 {
+  margin: 0 0.5rem 0.8rem;
+  font-size: 1.4rem;
+}
+
+.outline-panel > p {
+  margin: 0 0.5rem;
+}
+
+.outline-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outline-list .outline-list {
+  padding-left: 1.1rem;
+}
+
+.outline-entry {
+  position: relative;
+  padding-left: 1.6rem;
+}
+
+.outline-toggle {
+  position: absolute;
+  top: 0.35rem;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+
+.outline-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.outline-title {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: none;
+}
+
+button.outline-title {
+  cursor: pointer;
+}
+
+button.outline-title:hover,
+.outline-toggle:hover {
+  background: var(--selected);
+}
+
+.reader-content {
+  height: 100%;
 }
 
 .reader-document {
