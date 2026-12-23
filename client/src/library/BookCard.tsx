@@ -1,6 +1,7 @@
 import type { Book } from '@pdfbook/shared';
 import { Link } from 'react-router';
 import { BookCover } from './BookCover';
+import { getProgressPercent } from './progress-percent';
 
 interface BookCardProps {
   book: Book;
@@ -9,6 +10,8 @@ interface BookCardProps {
 }
 
 export function BookCard({ book, onEdit, onDelete }: BookCardProps) {
+  const percent = getProgressPercent(book);
+
   return (
     <li className="book-card">
       <BookCover bookId={book.id} />
@@ -17,6 +20,21 @@ export function BookCard({ book, onEdit, onDelete }: BookCardProps) {
         <p className="book-author muted" title={book.author}>
           {book.author}
         </p>
+      )}
+      {percent !== null && (
+        <div className="book-progress">
+          <div
+            className="book-progress-bar"
+            role="progressbar"
+            aria-label={`Progreso de ${book.title}`}
+            aria-valuenow={percent}
+          >
+            <div style={{ width: `${percent}%` }} />
+          </div>
+          <span className="muted" aria-hidden="true">
+            {percent} %
+          </span>
+        </div>
       )}
       <div className="book-actions">
         <Link className="link-button strong" to={`/books/${book.id}`} aria-label={`Leer ${book.title}`}>

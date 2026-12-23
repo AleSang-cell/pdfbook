@@ -390,6 +390,27 @@ h1.brand {
   background: #e6d9bd;
 }
 
+.book-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.book-progress-bar {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--selected);
+}
+
+.book-progress-bar div {
+  height: 100%;
+  background: var(--accent);
+}
+
 .book-actions {
   display: flex;
   gap: 1.2rem;
