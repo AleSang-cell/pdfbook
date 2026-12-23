@@ -13,6 +13,7 @@ import {
 import type { PageTarget } from '../pdf/destination';
 import type { PageSize } from '../pdf/page-size';
 import { PdfPage } from '../pdf/PdfDocument';
+import type { Match } from './search-results';
 import {
   BAR_HEIGHT,
   createPageLayout,
@@ -31,14 +32,22 @@ const TARGET_MARGIN = BAR_HEIGHT + PAGE_GAP;
 
 export interface PageScrollerHandle {
   goTo: (target: PageTarget) => void;
+  /** Como `goTo`, pero no se mueve si ya está a la vista. */
+  reveal: (target: PageTarget) => void;
   focus: () => void;
 }
+
+/** Un renglón más cerca que esto del borde se considera tapado. */
+const REVEAL_MARGIN = 80;
 
 interface PageScrollerProps {
   ref: Ref<PageScrollerHandle>;
   pageCount: number;
   firstPageSize: PageSize;
   zoom: ZoomMode;
+  /** Lo que se busca, o vacío. */
+  searchQuery: string;
+  activeMatch: Match | null;
   /** Dónde empezar. Se usa la del primer render. */
   initialProgress: ReadingProgress | null;
   onCurrentPageChange: (page: number) => void;
@@ -60,6 +69,8 @@ export function PageScroller({
   pageCount,
   firstPageSize,
   zoom,
+  searchQuery,
+  activeMatch,
   initialProgress,
   onCurrentPageChange,
   onProgress,
@@ -143,19 +154,33 @@ export function PageScroller({
     readViewport();
   }, [readViewport]);
 
+  const goTo = useCallback(
+    ({ page, offset }: PageTarget, margin: number) => {
+      destination.current = { progress: { lastPage: page, lastPosition: offset }, margin };
+      if (layout) scrollToDestination(layout);
+    },
+    [layout, scrollToDestination],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
-      goTo({ page, offset }) {
-        destination.current = {
-          progress: { lastPage: page, lastPosition: offset },
-          margin: TARGET_MARGIN,
-        };
-        if (layout) scrollToDestination(layout);
+      goTo: (target) => goTo(target, TARGET_MARGIN),
+      reveal(target) {
+        const element = scrollerRef.current;
+        if (!element || !layout) return;
+        const { clientHeight } = element;
+        const y =
+          layout.tops[target.page - 1]! +
+          target.offset * layout.heights[target.page - 1]! -
+          element.scrollTop;
+        if (y > BAR_HEIGHT + REVEAL_MARGIN && y < clientHeight - REVEAL_MARGIN) return;
+        // A un tercio de la pantalla, para ver también lo que hay antes.
+        goTo(target, Math.round(clientHeight / 3));
       },
       focus: () => scrollerRef.current?.focus({ preventScroll: true }),
     }),
-    [layout, scrollToDestination],
+    [layout, goTo],
   );
 
   // Si cambia el tamaño de alguna página, corrige el scroll antes de que se vea el salto.
@@ -257,6 +282,8 @@ export function PageScroller({
                   width={width}
                   height={height}
                   onSize={handleSize}
+                  searchQuery={searchQuery}
+                  activeMatch={activeMatch?.page === page ? activeMatch.index : null}
                 />
               </div>
             );
