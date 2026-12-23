@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagIdsSchema, tagSchema } from './tag';
 import { removeControlCharacters } from './text';
 
 const MB = 1024 * 1024;
@@ -36,14 +37,31 @@ export const createBookSchema = z.object({
   hasText: z
     .enum(['true', 'false'], 'Falta indicar si el PDF tiene texto')
     .transform((value) => value === 'true'),
+  /** Viajan como JSON. */
+  tagIds: z
+    .string('Las etiquetas no son válidas')
+    .transform((value, context): unknown => {
+      try {
+        return JSON.parse(value);
+      } catch {
+        context.addIssue({ code: 'custom', message: 'Las etiquetas no son válidas' });
+        return z.NEVER;
+      }
+    })
+    .pipe(tagIdsSchema)
+    .default([]),
 });
 
 /** Lo que se completa a mano al subir un libro. */
 export const bookDetailsSchema = createBookSchema.pick({ title: true, author: true });
 
 export const updateBookSchema = z
-  .object({ title: titleSchema.optional(), author: authorSchema.optional() })
-  .refine(({ title, author }) => title !== undefined || author !== undefined, {
+  .object({
+    title: titleSchema.optional(),
+    author: authorSchema.optional(),
+    tagIds: tagIdsSchema.optional(),
+  })
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
     error: 'No hay cambios para guardar',
   });
 
@@ -71,6 +89,8 @@ export const bookSchema = z.object({
   fileHash: z.string(),
   pageCount: z.number(),
   hasText: z.boolean(),
+  /** En orden alfabético. */
+  tags: z.array(tagSchema),
   createdAt: z.iso.datetime(),
   /** `null` si todavía no se abrió. */
   progress: readingProgressSchema.extend({ lastReadAt: z.iso.datetime() }).nullable(),

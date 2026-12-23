@@ -43,6 +43,13 @@
       "when": 1798057722008,
       "tag": "0005_add_last_color",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798068723929,
+      "tag": "0006_create_tags",
+      "breakpoints": true
     }
   ]
 }

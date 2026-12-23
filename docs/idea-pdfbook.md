@@ -108,8 +108,8 @@ Casos borde:
 - fecha de creación
 - `last_page`, `last_position` y fecha de última lectura: para retomar donde se dejó (se agregan en la etapa 3)
 
-**tags**: id, user_id, nombre.
-**book_tags**: book_id, tag_id (muchos a muchos).
+**tags**: id, user_id, nombre (hasta 40 caracteres; único por usuario, sin distinguir mayúsculas; los acentos sí distinguen).
+**book_tags**: book_id, tag_id (muchos a muchos, hasta 20 por libro). Los dos son del mismo usuario.
 
 **annotations** (una sola tabla para los tres tipos)
 - id (lo genera el navegador, para que repetir un guardado no duplique), book_id, page
@@ -150,10 +150,10 @@ pdfbook/
 - `GET /auth/me`
 
 **Libros**
-- `GET /books` (incluye `file_hash`, para detectar duplicados antes de subir; filtro por etiqueta en la etapa 5)
-- `POST /books` (subida del PDF)
+- `GET /books` (incluye las etiquetas de cada uno, y `file_hash` para detectar duplicados antes de subir)
+- `POST /books` (subida del PDF, con las etiquetas en `tagIds`)
 - `GET /books/:id`
-- `PATCH /books/:id` (título y autor; etiquetas en la etapa 5)
+- `PATCH /books/:id` (título, autor y etiquetas; `tagIds` reemplaza a las que tenía)
 - `DELETE /books/:id` (borra también el PDF y la portada; la interfaz pide confirmación)
 - `GET /books/:id/file` (el PDF, con soporte de rangos)
 - `GET /books/:id/cover`
@@ -166,7 +166,9 @@ pdfbook/
 - `DELETE /annotations/:id`
 
 **Etiquetas**
-- `GET /tags`, `POST /tags`, `DELETE /tags/:id`
+- `GET /tags`
+- `POST /tags` (si ya existe, devuelve la que hay)
+- `DELETE /tags/:id` (los libros que la tenían quedan sin ella)
 
 **Ajustes**
 - `GET /settings`, `PUT /settings`

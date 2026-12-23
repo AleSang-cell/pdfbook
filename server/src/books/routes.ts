@@ -4,6 +4,7 @@ import {
   readingProgressSchema,
   updateBookSchema,
   type Book,
+  type Tag,
 } from '@pdfbook/shared';
 import { desc, eq } from 'drizzle-orm';
 import { Router, type RequestHandler } from 'express';
@@ -11,6 +12,7 @@ import { getUserId } from '../auth/require-auth';
 import type { Database } from '../db/client';
 import { books } from '../db/schema';
 import { HttpError, parseBody } from '../http-error';
+import { findBookTags, setBookTags } from '../tags/book-tags';
 import { hashFile, type BookFiles } from './files';
 import { bookNotFound, isOwnBook } from './own-book';
 import { createReceiveUpload, discardUploadedFiles, readUploadedFiles } from './upload';
@@ -30,7 +32,7 @@ function toPublicProgress({
   return { lastPage, lastPosition, lastReadAt: lastReadAt.toISOString() };
 }
 
-function toPublicBook(book: typeof books.$inferSelect): Book {
+function toPublicBook(book: typeof books.$inferSelect, tags: Tag[] = []): Book {
   const { id, title, author, fileSize, fileHash, pageCount, hasText, createdAt } = book;
   return {
     id,
@@ -40,6 +42,7 @@ function toPublicBook(book: typeof books.$inferSelect): Book {
     fileHash,
     pageCount,
     hasText,
+    tags,
     createdAt: createdAt.toISOString(),
     progress: toPublicProgress(book),
   };
@@ -47,6 +50,12 @@ function toPublicBook(book: typeof books.$inferSelect): Book {
 
 export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOptions) {
   const router = Router();
+
+  /** Con sus etiquetas. */
+  async function toBookWithTags(book: typeof books.$inferSelect) {
+    const tagsByBook = await findBookTags(db, book.userId, book.id);
+    return toPublicBook(book, tagsByBook.get(book.id));
+  }
 
   async function findBook(userId: string, bookId: string) {
     const [book] = await db.select().from(books).where(isOwnBook(userId, bookId));
@@ -62,12 +71,16 @@ export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOpt
   });
 
   router.get('/', async (_req, res) => {
-    const rows = await db
-      .select()
-      .from(books)
-      .where(eq(books.userId, getUserId(res)))
-      .orderBy(desc(books.createdAt), desc(books.id));
-    res.json(rows.map(toPublicBook));
+    const userId = getUserId(res);
+    const [rows, tagsByBook] = await Promise.all([
+      db
+        .select()
+        .from(books)
+        .where(eq(books.userId, userId))
+        .orderBy(desc(books.createdAt), desc(books.id)),
+      findBookTags(db, userId),
+    ]);
+    res.json(rows.map((book) => toPublicBook(book, tagsByBook.get(book.id))));
   });
 
   router.post('/', createReceiveUpload(bookFiles.tempDir), async (req, res) => {
@@ -77,7 +90,7 @@ export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOpt
 
     try {
       const { pdf, cover } = await readUploadedFiles(req);
-      const input = parseBody(createBookSchema, req.body);
+      const { tagIds, ...input } = parseBody(createBookSchema, req.body);
       const fileHash = await hashFile(pdf.path);
 
       const book = await db.transaction(async (tx) => {
@@ -89,12 +102,13 @@ export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOpt
           .returning();
         if (!row) throw new HttpError(409, 'Ese libro ya está en tu biblioteca');
 
+        await setBookTags(tx, { userId, bookId: id, tagIds });
         // Dentro de la transacción: si no se pueden guardar los archivos, tampoco queda la fila.
         await bookFiles.store({ pdf: pdf.path, cover: cover.path }, paths);
         return row;
       });
 
-      res.status(201).json(toPublicBook(book));
+      res.status(201).json(await toBookWithTags(book));
     } catch (error) {
       await bookFiles.remove(paths).catch(() => {});
       throw error;
@@ -104,19 +118,25 @@ export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOpt
   });
 
   router.get('/:id', async (req, res) => {
-    res.json(toPublicBook(await findBook(getUserId(res), req.params.id)));
+    res.json(await toBookWithTags(await findBook(getUserId(res), req.params.id)));
   });
 
   router.patch('/:id', async (req, res) => {
-    const input = parseBody(updateBookSchema, req.body);
-    const [book] = await db
-      .update(books)
-      .set(input)
-      .where(isOwnBook(getUserId(res), req.params.id))
-      .returning();
-    if (!book) throw bookNotFound();
+    const userId = getUserId(res);
+    const { tagIds, ...input } = parseBody(updateBookSchema, req.body);
+    const book = await db.transaction(async (tx) => {
+      // Con el bloqueo, dos ediciones a la vez no mezclan sus etiquetas.
+      const isOwn = isOwnBook(userId, req.params.id);
+      const [current] = await tx.select().from(books).where(isOwn).for('update');
+      if (!current) throw bookNotFound();
 
-    res.json(toPublicBook(book));
+      if (tagIds) await setBookTags(tx, { userId, bookId: current.id, tagIds });
+      if (input.title === undefined && input.author === undefined) return current;
+      const [updated] = await tx.update(books).set(input).where(isOwn).returning();
+      return updated!;
+    });
+
+    res.json(await toBookWithTags(book));
   });
 
   router.delete('/:id', async (req, res) => {

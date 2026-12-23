@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -74,6 +75,38 @@ export const books = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique('books_user_id_file_hash_unique').on(table.userId, table.fileHash)],
+);
+
+export const tags = pgTable(
+  'tags',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+  },
+  // «Historia» e «historia» son la misma.
+  (table) => [
+    uniqueIndex('tags_user_id_name_lower_unique').on(table.userId, sql`lower(${table.name})`),
+  ],
+);
+
+/** El libro y la etiqueta son del mismo usuario: lo comprueba el servidor al guardarlas. */
+export const bookTags = pgTable(
+  'book_tags',
+  {
+    bookId: uuid('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.bookId, table.tagId] }),
+    index('book_tags_tag_id_index').on(table.tagId),
+  ],
 );
 
 /** Los tres tipos comparten la tabla: cada uno usa sus columnas y deja las demás nulas. */
