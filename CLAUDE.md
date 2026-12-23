@@ -6,7 +6,7 @@ La especificación completa (flujos, modelo de datos, endpoints) está en `docs/
 
 ## Estado
 
-Etapa actual: **5**. Actualizá esta línea al cerrar cada etapa.
+Etapas 1 a 5 terminadas.
 
 1. Monorepo, base de datos y autenticación
 2. Subir libros, mostrar la biblioteca, corregir título y autor, y borrar
@@ -14,7 +14,7 @@ Etapa actual: **5**. Actualizá esta línea al cerrar cada etapa.
 4. Subrayados y notas
 5. Vista de Notas y etiquetas
 
-Trabajá solo en la etapa actual, sin adelantar funcionalidades de las siguientes.
+Lo nuevo se acuerda antes de empezar.
 
 ## Stack y estructura
 
