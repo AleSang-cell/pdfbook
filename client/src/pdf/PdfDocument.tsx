@@ -1,9 +1,11 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Document, Page, pdfjs, type DocumentProps, type PageProps } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 import { getDestinationTop, toOutline, type OutlineItem, type PageTarget } from './destination';
+import { highlightMatches } from './highlight-matches';
 import { getCanvasPixelRatio, type PageSize } from './page-size';
+import { joinTextItems, type PageText } from './page-text';
 import { PDFJS_ASSET_OPTIONS, PDFJS_WORKER_URL } from './pdfjs-assets';
 import { createRangeLoader } from './range-loader';
 
@@ -26,6 +28,7 @@ export interface OpenDocument {
   loadOutline: () => Promise<OutlineItem[]>;
   /** `null` si el destino no existe. */
   findTarget: (destination: unknown) => Promise<PageTarget | null>;
+  loadPageText: (page: number) => Promise<PageText>;
 }
 
 export type LoadRange = (begin: number, end: number, signal: AbortSignal) => Promise<ArrayBuffer>;
@@ -52,6 +55,26 @@ async function findTarget(document: LoadedDocument, destination: unknown) {
   const viewport = (await document.getPage(pageIndex + 1)).getViewport({ scale: 1 });
   const y = viewport.convertToViewportPoint(0, top)[1] as number;
   return { page: pageIndex + 1, offset: Math.min(1, Math.max(0, y / viewport.height)) };
+}
+
+async function loadPageText(document: LoadedDocument, pageNumber: number): Promise<PageText> {
+  try {
+    const page = await document.getPage(pageNumber);
+    const viewport = page.getViewport({ scale: 1 });
+    // Igual que la capa de texto de react-pdf, para que las coincidencias sean las mismas.
+    const { items } = await page.getTextContent({ includeMarkedContent: true });
+    return joinTextItems(
+      items.filter((item) => 'str' in item),
+      ({ transform, height }) => {
+        const [x, y] = (transform as number[]).slice(4) as [number, number];
+        const baseline = viewport.convertToViewportPoint(x, y)[1] as number;
+        return Math.min(1, Math.max(0, (baseline - height) / viewport.height));
+      },
+    );
+  } catch {
+    // Una página dañada no impide buscar en las demás.
+    return { text: '', fragments: [] };
+  }
 }
 
 interface RangeSourceOptions {
@@ -134,6 +157,7 @@ export function PdfDocument({
         firstPageSize: getPageSize(firstPage),
         loadOutline: async () => toOutline(await document.getOutline()),
         findTarget: (destination) => findTarget(document, destination),
+        loadPageText: (page) => loadPageText(document, page),
       });
     } catch (error) {
       onError(error);
@@ -168,10 +192,25 @@ interface PdfPageProps {
   height: number;
   /** Avisa el tamaño real, que se conoce recién al cargar la página. */
   onSize: (pageNumber: number, size: PageSize) => void;
+  /** Lo que se resalta, preparado con `foldQuery`, o vacío. */
+  searchQuery: string;
+  /** Cuál de las coincidencias de la página es la elegida, desde 0. */
+  activeMatch: number | null;
 }
 
 /** Va adentro de `PdfDocument`. */
-export const PdfPage = memo(function PdfPage({ pageNumber, width, height, onSize }: PdfPageProps) {
+export const PdfPage = memo(function PdfPage({
+  pageNumber,
+  width,
+  height,
+  onSize,
+  searchQuery,
+  activeMatch,
+}: PdfPageProps) {
+  const elementRef = useRef<HTMLDivElement>(null);
+  /** Cambia cada vez que se vuelve a armar la capa de texto, por ejemplo con otro zoom. */
+  const [textVersion, setTextVersion] = useState(0);
+  const handleTextLayer = useCallback(() => setTextVersion((version) => version + 1), []);
   const pageRef = useRef<LoadedPage>(null);
 
   // react-pdf no libera las imágenes ya decodificadas de las páginas que dejan de verse.
@@ -182,8 +221,15 @@ export const PdfPage = memo(function PdfPage({ pageNumber, width, height, onSize
     [],
   );
 
+  useEffect(() => {
+    const layer = elementRef.current?.querySelector('.textLayer');
+    if (!layer || textVersion === 0 || searchQuery === '') return;
+    return highlightMatches(layer, searchQuery, activeMatch);
+  }, [textVersion, searchQuery, activeMatch]);
+
   return (
     <Page
+      inputRef={elementRef}
       pageNumber={pageNumber}
       width={width}
       devicePixelRatio={getCanvasPixelRatio({ width, height }, window.devicePixelRatio)}
@@ -191,6 +237,7 @@ export const PdfPage = memo(function PdfPage({ pageNumber, width, height, onSize
       filterAnnotations={keepLinks}
       suspense={false}
       loading=""
+      onRenderTextLayerSuccess={handleTextLayer}
       error={<p className="page-error muted">No pudimos mostrar esta página.</p>}
       onLoadSuccess={(page) => {
         pageRef.current = page;

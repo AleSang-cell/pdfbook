@@ -726,6 +726,47 @@ h1.brand {
   transform: translateX(-50%);
 }
 
+.search-box {
+  position: absolute;
+  top: 60px;
+  right: calc(var(--scrollbar-width) + 0.5rem);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 0.3rem 0.3rem 0.3rem 0.5rem;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(51 39 29 / 30%);
+}
+
+.search-box input {
+  width: 14rem;
+  height: 36px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--text);
+  background: none;
+}
+
+.search-status {
+  min-width: 7rem;
+  padding: 0 0.7rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* La capa de texto va encima de la página dibujada: el color tiene que dejarla ver. */
+::highlight(search-match) {
+  background-color: rgb(240 190 40 / 40%);
+}
+
+::highlight(search-active-match) {
+  text-decoration: underline 2px rgb(215 85 15);
+  background-color: rgb(235 110 30 / 40%);
+}
+
 .outline-panel {
   position: absolute;
   inset: 52px var(--scrollbar-width) 0 auto;

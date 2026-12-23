@@ -1,5 +1,5 @@
 import type { Book, Settings } from '@pdfbook/shared';
-import { useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { fetchBookRange } from '../api/books';
 import { getErrorMessage } from '../api/client';
 import { saveSettings } from '../api/settings';
@@ -9,8 +9,10 @@ import { PageInput } from './PageInput';
 import { PageScroller, type PageScrollerHandle } from './PageScroller';
 import { ReaderBar } from './ReaderBar';
 import { ReaderError } from './ReaderError';
+import { SearchBox } from './SearchBox';
 import { useAutoHide } from './useAutoHide';
 import { useSaveProgress } from './useSaveProgress';
+import { useSearch } from './useSearch';
 
 interface ReaderAlert {
   message: string;
@@ -31,12 +33,56 @@ export function Reader({ book, initialSettings }: ReaderProps) {
   const saveProgress = useSaveProgress(book.id);
   const [alert, setAlert] = useState<ReaderAlert | null>(null);
   const [hasError, setHasError] = useState(false);
-  const [isOutlineOpen, setIsOutlineOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
+  const isOutlineOpen = openPanel === 'outline';
+  const isSearchOpen = openPanel === 'search';
+  /** Se conserva al cerrar, para retomar la búsqueda. */
+  const [searchText, setSearchText] = useState('');
+  const [searchFocusRequest, setSearchFocusRequest] = useState(0);
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
   const scroller = useRef<PageScrollerHandle>(null);
   const bar = useRef<HTMLElement>(null);
   const lastMouse = useRef({ x: 0, y: 0 });
-  const { isVisible, show } = useAutoHide(bar, !document || isOutlineOpen);
+  const { isVisible, show } = useAutoHide(bar, !document || openPanel !== null);
+  const search = useSearch({
+    document,
+    text: isSearchOpen ? searchText : '',
+    currentPage,
+    onReveal: (target) => scroller.current?.reveal(target),
+  });
+
+  function openSearch() {
+    setOpenPanel('search');
+    setSearchFocusRequest((current) => current + 1);
+  }
+
+  const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    const isFind =
+      (event.ctrlKey || event.metaKey) &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'f';
+    if (!isFind || !document) return;
+    // El buscador del navegador solo vería las páginas que están en pantalla.
+    event.preventDefault();
+    openSearch();
+  });
+  const hasDocument = document !== null;
+  useEffect(() => {
+    if (!hasDocument) return;
+    const handleKeyDown = (event: KeyboardEvent) => handleShortcut(event);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [hasDocument]);
+
+  function getSearchStatus() {
+    if (search.query === '') return '';
+    if (search.activeNumber !== null) {
+      return `${search.activeNumber} de ${search.total}${search.isSearching ? '…' : ''}`;
+    }
+    if (search.isSearching) return 'Buscando…';
+    return search.hasText ? 'Sin resultados' : 'Este PDF no tiene texto';
+  }
 
   function goToPage(page: number) {
     scroller.current?.goTo({ page, offset: 0 });
@@ -73,8 +119,8 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     });
   }
 
-  function closeOutline() {
-    setIsOutlineOpen(false);
+  function closePanel() {
+    setOpenPanel(null);
     scroller.current?.focus();
   }
 
@@ -93,7 +139,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         if (hasMoved && buttons === 0) show();
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && isOutlineOpen) closeOutline();
+        if (event.key === 'Escape' && openPanel) closePanel();
       }}
     >
       <ReaderBar
@@ -102,10 +148,12 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         settings={settings}
         isVisible={isVisible}
         isOutlineOpen={isOutlineOpen}
+        isSearchOpen={isSearchOpen}
         isLoading={!document}
         onChangeSettings={changeSettings}
         onMouseUse={() => scroller.current?.focus()}
-        onToggleOutline={() => (isOutlineOpen ? closeOutline() : setIsOutlineOpen(true))}
+        onToggleOutline={() => (isOutlineOpen ? closePanel() : setOpenPanel('outline'))}
+        onToggleSearch={() => (isSearchOpen ? closePanel() : openSearch())}
         onFocus={show}
       >
         <PageInput
@@ -120,9 +168,20 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         <OutlinePanel
           loadOutline={document.loadOutline}
           onSelect={({ destination }) => {
-            closeOutline();
+            closePanel();
             void goToDestination(destination);
           }}
+        />
+      )}
+      {isSearchOpen && (
+        <SearchBox
+          text={searchText}
+          focusRequest={searchFocusRequest}
+          status={getSearchStatus()}
+          hasResults={search.total > 0}
+          onChange={setSearchText}
+          onStep={search.step}
+          onClose={closePanel}
         />
       )}
       <main className="reader-content">
@@ -147,6 +206,8 @@ export function Reader({ book, initialSettings }: ReaderProps) {
               pageCount={document.pageCount}
               firstPageSize={document.firstPageSize}
               zoom={settings.zoom}
+              searchQuery={search.query}
+              activeMatch={search.active}
               initialProgress={book.progress}
               onCurrentPageChange={setCurrentPage}
               onProgress={saveProgress}

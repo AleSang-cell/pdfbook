@@ -1,6 +1,7 @@
 import type { Settings, Theme } from '@pdfbook/shared';
 import type { ReactNode, Ref } from 'react';
 import { Link } from 'react-router';
+import { Icon } from '../components/Icon';
 import { BAR_HEIGHT } from './page-layout';
 
 const THEME_LABELS: [Theme, string][] = [
@@ -9,32 +10,18 @@ const THEME_LABELS: [Theme, string][] = [
   ['dark', 'Oscuro'],
 ];
 
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  );
-}
-
 interface ReaderBarProps {
   ref: Ref<HTMLElement>;
   title: string;
   settings: Settings;
   isVisible: boolean;
   isOutlineOpen: boolean;
+  isSearchOpen: boolean;
   /** El libro todavía se está abriendo. */
   isLoading: boolean;
   onChangeSettings: (change: Partial<Settings>) => void;
   onToggleOutline: () => void;
+  onToggleSearch: () => void;
   /** Se usó un botón con el mouse: el foco puede volver a la lectura. */
   onMouseUse: () => void;
   /** Con el teclado se puede llegar a la barra aunque esté oculta. */
@@ -49,9 +36,11 @@ export function ReaderBar({
   settings,
   isVisible,
   isOutlineOpen,
+  isSearchOpen,
   isLoading,
   onChangeSettings,
   onToggleOutline,
+  onToggleSearch,
   onMouseUse,
   onFocus,
   children,
@@ -121,6 +110,20 @@ export function ReaderBar({
         >
           <Icon>
             <path d="M3 5h1.5M3 10h1.5M3 15h1.5M7.5 5H17M7.5 10H17M7.5 15H17" />
+          </Icon>
+        </button>
+        <button
+          className="icon-button"
+          type="button"
+          title="Buscar (Ctrl + F)"
+          aria-label="Buscar"
+          aria-expanded={isSearchOpen}
+          disabled={isLoading}
+          onClick={onToggleSearch}
+        >
+          <Icon>
+            <circle cx="8.8" cy="8.8" r="5.3" />
+            <path d="m12.8 12.8 4.4 4.4" />
           </Icon>
         </button>
       </div>
