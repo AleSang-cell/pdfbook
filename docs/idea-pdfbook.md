@@ -64,12 +64,12 @@ Casos borde:
 ### 4. Subrayar y anotar
 - **Subrayar:** seleccionar texto → menú flotante con los 5 colores, nota y copiar. Atajo `H` subraya con el último color usado.
 - **Selección en dos páginas:** crea un subrayado por página, independientes entre sí.
-- **Nota sobre texto:** seleccionar → "Nota" (o `N`); se subraya y se abre una cajita al lado. Se guarda sola al hacer clic afuera o con `Esc`. El texto queda en el margen, cortado a unas 4 líneas; si no hay lugar o se amontonan, queda un ícono. Un clic en cualquiera de los dos abre la nota. Si la selección abarca dos páginas, la nota va en el primer subrayado.
+- **Nota sobre texto:** seleccionar → "Nota" (o `N`); se subraya y se abre una cajita al lado. Se guarda con `Enter` (`Shift + Enter` hace otro renglón), y también sola al hacer clic afuera o con `Esc`. El texto queda en el margen, cortado a unas 4 líneas; si no hay lugar o se amontonan, queda un ícono. Un clic en cualquiera de los dos abre la nota. Si la selección abarca dos páginas, la nota va en el primer subrayado.
 - **Nota suelta:** nota asociada a la página actual, con `N` sin texto seleccionado. También en libros sin texto. Queda en el margen, arriba de la página. Vacía no se guarda, y vaciar una que ya existe la borra, con "Deshacer".
 - **Marcadores:** `B` marca o desmarca la página actual (cinta en la esquina).
 - **Editar o borrar:** clic sobre un subrayado abre el mismo menú flotante con opciones de cambiar color, editar o borrar. Borrar es inmediato, con "Deshacer" durante unos 8 segundos.
 - **Superpuestos:** se permiten, con el más corto arriba. Repetir la misma selección cambia el color en vez de duplicar.
-- **Panel lateral:** se abre con una tecla y **empuja la página hacia un costado**. Lista todas las anotaciones por página; clic para saltar. Filtros por tipo (subrayado / nota / marcador) y por color.
+- **Panel lateral:** se abre con `A` o con el botón de la barra, y **empuja la página hacia un costado**. Lista todas las anotaciones por página; clic para saltar. Filtros por tipo (subrayado / nota / marcador) y por color: "Notas" incluye las sueltas y los subrayados con nota, y elegir un color muestra solo subrayados. Tiene un botón para agregar una nota a la página actual.
 - Cada subrayado se guarda con: página, texto seleccionado y posición relativa a la página (en porcentajes), para que se vea igual con cualquier zoom.
 
 ### 5. Repasar las notas

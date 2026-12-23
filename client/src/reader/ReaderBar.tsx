@@ -17,6 +17,7 @@ interface ReaderBarProps {
   isVisible: boolean;
   isOutlineOpen: boolean;
   isSearchOpen: boolean;
+  isAnnotationsOpen: boolean;
   /** La página actual tiene un marcador. */
   isBookmarked: boolean;
   canBookmark: boolean;
@@ -26,6 +27,7 @@ interface ReaderBarProps {
   onToggleOutline: () => void;
   onToggleSearch: () => void;
   onToggleBookmark: () => void;
+  onToggleAnnotations: () => void;
   /** Se usó un botón con el mouse: el foco puede volver a la lectura. */
   onMouseUse: () => void;
   /** Con el teclado se puede llegar a la barra aunque esté oculta. */
@@ -41,6 +43,7 @@ export function ReaderBar({
   isVisible,
   isOutlineOpen,
   isSearchOpen,
+  isAnnotationsOpen,
   isBookmarked,
   canBookmark,
   isLoading,
@@ -48,6 +51,7 @@ export function ReaderBar({
   onToggleOutline,
   onToggleSearch,
   onToggleBookmark,
+  onToggleAnnotations,
   onMouseUse,
   onFocus,
   children,
@@ -145,6 +149,20 @@ export function ReaderBar({
           <Icon>
             <path d="M6 3.5h8v13l-4-3.3-4 3.3z" />
           </Icon>
+        </button>
+        <button
+          className="icon-button with-label"
+          type="button"
+          title="Anotaciones (A)"
+          aria-label="Anotaciones"
+          aria-expanded={isAnnotationsOpen}
+          disabled={isLoading}
+          onClick={onToggleAnnotations}
+        >
+          <Icon>
+            <path d="M3 4h14v12H3zM12 4v12" />
+          </Icon>
+          <span>Anotaciones</span>
         </button>
       </div>
     </header>

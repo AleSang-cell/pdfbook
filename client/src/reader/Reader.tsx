@@ -1,5 +1,7 @@
-import type { Book, HighlightColor, Settings } from '@pdfbook/shared';
+import type { Annotation, Book, HighlightColor, Settings } from '@pdfbook/shared';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { NO_FILTER } from '../annotations/annotation-list';
+import { AnnotationsPanel } from '../annotations/AnnotationsPanel';
 import { getBookmarkedPages } from '../annotations/bookmarks';
 import { HighlightLayer } from '../annotations/HighlightLayer';
 import { HighlightMenu } from '../annotations/HighlightMenu';
@@ -80,6 +82,10 @@ export function Reader({ book, initialSettings }: ReaderProps) {
   const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
   const isOutlineOpen = openPanel === 'outline';
   const isSearchOpen = openPanel === 'search';
+  /** Empuja la página en vez de taparla, así que puede estar abierto junto con los otros. */
+  const [isAnnotationsOpen, setIsAnnotationsOpen] = useState(false);
+  /** Se conserva al cerrar el panel. */
+  const [annotationFilter, setAnnotationFilter] = useState(NO_FILTER);
   /** Se conserva al cerrar, para retomar la búsqueda. */
   const [searchText, setSearchText] = useState('');
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
@@ -87,7 +93,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
   const scroller = useRef<PageScrollerHandle>(null);
   const bar = useRef<HTMLElement>(null);
   const lastMouse = useRef({ x: 0, y: 0 });
-  const { isVisible, show } = useAutoHide(bar, !document || openPanel !== null);
+  const { isVisible, show } = useAutoHide(bar, !document || openPanel !== null || isAnnotationsOpen);
   const search = useSearch({
     document,
     text: isSearchOpen ? searchText : '',
@@ -111,6 +117,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     if (event.repeat || isTyping(event.target)) return;
     const key = getPlainKey(event);
     if (key === 'h') highlighting.highlight();
+    if (key === 'a') toggleAnnotations();
     if (key === 'n') {
       // Sin esto, la letra se escribiría en la nota.
       event.preventDefault();
@@ -201,6 +208,22 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     }
   }
 
+  function toggleAnnotations() {
+    setIsAnnotationsOpen(!isAnnotationsOpen);
+    scroller.current?.focus();
+  }
+
+  function goToAnnotation(annotation: Annotation) {
+    const { page } = annotation;
+    if (annotation.type === 'highlight') {
+      scroller.current?.reveal({ page, offset: annotation.rects[0]!.y / 100 });
+      scroller.current?.focus();
+    } else {
+      goToPage(page);
+    }
+    if (annotation.type !== 'bookmark') highlighting.open(annotation);
+  }
+
   function closePanel() {
     setOpenPanel(null);
     scroller.current?.focus();
@@ -218,6 +241,11 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     }
   }
 
+  function closeNote() {
+    highlighting.closeNote();
+    scroller.current?.focus();
+  }
+
   function renderNoteEditor(view: PageView) {
     const { noted } = highlighting;
     if (!noted) return null;
@@ -232,6 +260,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         view={getVisibleBox(view)}
         pageRight={getRectBox(view, page, { x: 0, y: 0, width: 100, height: 100 }).right}
         onSave={(text) => highlighting.saveNote(noted, text)}
+        onClose={closeNote}
       />
     );
   }
@@ -274,6 +303,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     <div
       className="reader"
       data-theme={settings.theme}
+      data-panel={isAnnotationsOpen || undefined}
       style={{ '--scrollbar-width': `${scrollbarWidth}px` } as CSSProperties}
       onMouseMove={({ clientX: x, clientY: y, buttons }) => {
         // Al scrollear, el navegador avisa aunque el mouse esté quieto. Y al seleccionar texto, la
@@ -285,13 +315,14 @@ export function Reader({ book, initialSettings }: ReaderProps) {
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         if (highlighting.noted) {
-          highlighting.closeNote();
-          scroller.current?.focus();
+          closeNote();
         } else if (highlighting.target) {
           highlighting.close();
           scroller.current?.focus();
         } else if (openPanel) {
           closePanel();
+        } else if (isAnnotationsOpen) {
+          toggleAnnotations();
         }
       }}
     >
@@ -302,6 +333,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         isVisible={isVisible}
         isOutlineOpen={isOutlineOpen}
         isSearchOpen={isSearchOpen}
+        isAnnotationsOpen={isAnnotationsOpen}
         isBookmarked={bookmarkedPages.has(currentPage)}
         canBookmark={hasAnnotations}
         isLoading={!document}
@@ -310,6 +342,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         onToggleOutline={() => (isOutlineOpen ? closePanel() : setOpenPanel('outline'))}
         onToggleSearch={() => (isSearchOpen ? closePanel() : openSearch())}
         onToggleBookmark={() => toggleBookmark(currentPage)}
+        onToggleAnnotations={toggleAnnotations}
         onFocus={show}
       >
         <PageInput
@@ -338,6 +371,16 @@ export function Reader({ book, initialSettings }: ReaderProps) {
           onChange={setSearchText}
           onStep={search.step}
           onClose={closePanel}
+        />
+      )}
+      {document && isAnnotationsOpen && (
+        <AnnotationsPanel
+          annotations={annotations}
+          isLoaded={hasAnnotations}
+          filter={annotationFilter}
+          onFilter={setAnnotationFilter}
+          onSelect={goToAnnotation}
+          onAddNote={() => highlighting.addPageNote(currentPage)}
         />
       )}
       <main ref={content} className="reader-content">
