@@ -1,7 +1,7 @@
 import type { Book, UpdateBookInput } from '@pdfbook/shared';
 import { useEffect, useState } from 'react';
 import { deleteBook, fetchBooks, updateBook } from '../api/books';
-import { ApiRequestError } from '../api/client';
+import { getErrorMessage } from '../api/client';
 
 type BooksState =
   | { status: 'loading' }
@@ -20,12 +20,7 @@ export function useBooks() {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        if (!(error instanceof ApiRequestError)) console.error(error);
-        setState({
-          status: 'error',
-          message:
-            error instanceof ApiRequestError ? error.message : 'Ocurrió un error inesperado.',
-        });
+        setState({ status: 'error', message: getErrorMessage(error) });
       },
     );
     return () => controller.abort();
@@ -42,6 +37,15 @@ export function useBooks() {
     retry() {
       setState({ status: 'loading' });
       setAttempt((current) => current + 1);
+    },
+    /** Vuelve a pedir la lista sin ocultar la que está en pantalla. */
+    async refresh() {
+      const books = await fetchBooks();
+      setState({ status: 'ready', books });
+      return books;
+    },
+    add(book: Book) {
+      changeBooks((books) => [book, ...books.filter(({ id }) => id !== book.id)]);
     },
     async update(id: string, input: UpdateBookInput) {
       const updated = await updateBook(id, input);

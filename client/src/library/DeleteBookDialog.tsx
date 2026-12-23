@@ -1,6 +1,6 @@
 import type { Book } from '@pdfbook/shared';
 import { useState } from 'react';
-import { ApiRequestError } from '../api/client';
+import { getErrorMessage } from '../api/client';
 import { Dialog } from '../components/Dialog';
 
 interface DeleteBookDialogProps {
@@ -20,12 +20,7 @@ export function DeleteBookDialog({ book, onDelete, onClose }: DeleteBookDialogPr
       await onDelete();
       onClose();
     } catch (error) {
-      if (!(error instanceof ApiRequestError)) console.error(error);
-      setError(
-        error instanceof ApiRequestError
-          ? error.message
-          : 'Ocurrió un error inesperado. Probá de nuevo.',
-      );
+      setError(getErrorMessage(error));
       setIsDeleting(false);
     }
   }

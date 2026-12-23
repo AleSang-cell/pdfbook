@@ -41,7 +41,6 @@ export function LibraryScreen({ user }: { user: User }) {
         </div>
       </header>
       <main className="library">
-        <h1>Biblioteca</h1>
         <Library />
       </main>
     </>
