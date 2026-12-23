@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { deleteBook, fetchBookRange } from '../src/api/books';
+import { deleteBook, fetchBookRange, fetchBooks, saveProgress } from '../src/api/books';
 
 function respondWith(status: number) {
   const body = status === 204 ? null : JSON.stringify({ message: 'Error' });
@@ -40,4 +40,26 @@ test.each([
   vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })));
 
   await expect(fetchBookRange('id', 10, 14)).rejects.toMatchObject({ status: 0 });
+});
+
+test.each([204, 500])('pide la biblioteca después de guardar el progreso (%i)', async (status) => {
+  const urls: string[] = [];
+  let finishSave = () => {};
+  vi.stubGlobal('fetch', (url: string) => {
+    urls.push(url);
+    if (url === '/api/books') return Promise.resolve(Response.json([]));
+    return new Promise((resolve) => {
+      finishSave = () => resolve(new Response(null, { status }));
+    });
+  });
+
+  const saving = saveProgress('id', { lastPage: 2, lastPosition: 0 }).catch(() => null);
+  const books = fetchBooks();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(urls).toEqual(['/api/books/id/progress']);
+
+  finishSave();
+  await saving;
+  expect(await books).toEqual([]);
+  expect(urls).toEqual(['/api/books/id/progress', '/api/books']);
 });

@@ -7,6 +7,7 @@ import { PdfDocument } from '../pdf/PdfDocument';
 import { PageScroller } from './PageScroller';
 import { ReaderBar } from './ReaderBar';
 import { ReaderError } from './ReaderError';
+import { useSaveProgress } from './useSaveProgress';
 
 interface LoadedDocument {
   pageCount: number;
@@ -20,7 +21,8 @@ interface DownloadError {
 
 export function Reader({ book }: { book: Book }) {
   const [document, setDocument] = useState<LoadedDocument | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(book.progress?.lastPage ?? 1);
+  const saveProgress = useSaveProgress(book.id);
   const [downloadError, setDownloadError] = useState<DownloadError | null>(null);
   const [hasError, setHasError] = useState(false);
 
@@ -48,7 +50,14 @@ export function Reader({ book }: { book: Book }) {
           }
           loading={<p className="loading">Abriendo el libro…</p>}
         >
-          {document && <PageScroller {...document} onCurrentPageChange={setCurrentPage} />}
+          {document && (
+            <PageScroller
+              {...document}
+              initialProgress={book.progress}
+              onCurrentPageChange={setCurrentPage}
+              onProgress={saveProgress}
+            />
+          )}
         </PdfDocument>
         {downloadError && (
           <div className="reader-alert" role="alert">
