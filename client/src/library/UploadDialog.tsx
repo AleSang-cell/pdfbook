@@ -6,6 +6,7 @@ import { Dialog } from '../components/Dialog';
 import { Form } from '../components/Form';
 import type { PdfAnalysis } from '../pdf/analyze-pdf';
 import { RejectedFileError } from '../pdf/rejected-file-error';
+import { CoverPreview } from './CoverPreview';
 import { prepareUpload } from './prepare-upload';
 
 interface UploadDialogProps {
@@ -77,10 +78,10 @@ export function UploadDialog({ file, refreshBooks, onUploaded, onClose }: Upload
   const isSaving = progress === 1;
 
   return (
-    <Dialog title="Subir libro" isBusy={isUploading} onClose={onClose}>
+    <Dialog title="Subir libro" isBusy={isUploading} isWide onClose={onClose}>
+      <p className="file-name muted">{file.name}</p>
       {preparation.status === 'analyzing' && (
         <>
-          <p className="file-name muted">{file.name}</p>
           <div role="status">
             <label className="progress">
               Analizando el PDF…
@@ -97,7 +98,6 @@ export function UploadDialog({ file, refreshBooks, onUploaded, onClose }: Upload
 
       {preparation.status === 'rejected' && (
         <>
-          <p className="file-name muted">{file.name}</p>
           <p role="alert">{preparation.message}</p>
           <div className="form-actions">
             <button className="button" type="button" onClick={onClose}>
@@ -108,45 +108,48 @@ export function UploadDialog({ file, refreshBooks, onUploaded, onClose }: Upload
       )}
 
       {preparation.status === 'ready' && (
-        <Form
-          submitLabel="Subir"
-          fields={[
-            {
-              name: 'title',
-              label: 'Título',
-              type: 'text',
-              autoComplete: 'off',
-              defaultValue: preparation.analysis.title,
-            },
-            {
-              name: 'author',
-              label: 'Autor (opcional)',
-              type: 'text',
-              autoComplete: 'off',
-              defaultValue: preparation.analysis.author,
-            },
-          ]}
-          validate={(input) => validate(bookDetailsSchema, input)}
-          onSubmit={(details) => handleSubmit(details, preparation.analysis)}
-          actions={
-            <button className="button" type="button" disabled={isSaving} onClick={onClose}>
-              Cancelar
-            </button>
-          }
-        >
-          {!preparation.analysis.hasText && (
-            <p className="notice">
-              Este PDF no tiene texto, probablemente porque es un escaneo. Lo podés subir igual, pero
-              no vas a poder subrayarlo.
-            </p>
-          )}
-          {isUploading && (
-            <label className="progress">
-              {isSaving ? 'Guardando…' : `Subiendo… ${Math.floor(progress * 100)} %`}
-              <progress value={progress} max={1} />
-            </label>
-          )}
-        </Form>
+        <div className="upload-details">
+          <CoverPreview cover={preparation.analysis.cover} />
+          <Form
+            submitLabel="Subir"
+            fields={[
+              {
+                name: 'title',
+                label: 'Título',
+                type: 'text',
+                autoComplete: 'off',
+                defaultValue: preparation.analysis.title,
+              },
+              {
+                name: 'author',
+                label: 'Autor (opcional)',
+                type: 'text',
+                autoComplete: 'off',
+                defaultValue: preparation.analysis.author,
+              },
+            ]}
+            validate={(input) => validate(bookDetailsSchema, input)}
+            onSubmit={(details) => handleSubmit(details, preparation.analysis)}
+            actions={
+              <button className="button" type="button" disabled={isSaving} onClick={onClose}>
+                Cancelar
+              </button>
+            }
+          >
+            {!preparation.analysis.hasText && (
+              <p className="notice">
+                Este PDF no tiene texto, probablemente porque es un escaneo. Lo podés subir igual,
+                pero no vas a poder subrayarlo.
+              </p>
+            )}
+            {isUploading && (
+              <label className="progress">
+                {isSaving ? 'Guardando…' : `Subiendo… ${Math.floor(progress * 100)} %`}
+                <progress value={progress} max={1} />
+              </label>
+            )}
+          </Form>
+        </div>
       )}
     </Dialog>
   );

@@ -41,7 +41,7 @@ Una app web para leer y estudiar PDFs en la compu, con una biblioteca personal d
 ### 2. Subir un libro
 1. Arrastrar el PDF o usar el botón "Subir". Se sube un libro por vez.
 2. El navegador analiza el archivo antes de subirlo: propone título y autor (metadatos del PDF) y genera la portada con la primera página. Si no hay título en los metadatos, propone el nombre del archivo.
-3. Formulario corto para corregir título (obligatorio) y autor (opcional). Las etiquetas se suman en la etapa 5.
+3. Formulario corto, con la portada al lado, para corregir título (obligatorio) y autor (opcional). Las etiquetas se suman en la etapa 5.
 4. Al confirmar, recién ahí se sube el archivo, con una barra de progreso. Si se cancela antes, no se sube nada.
 5. Al terminar, el libro aparece en la biblioteca.
 

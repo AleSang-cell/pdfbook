@@ -4,12 +4,13 @@ interface DialogProps {
   title: string;
   /** Mientras es `true`, no se cierra con Esc. */
   isBusy: boolean;
+  isWide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
 /** Está abierto mientras está montado. */
-export function Dialog({ title, isBusy, onClose, children }: DialogProps) {
+export function Dialog({ title, isBusy, isWide = false, onClose, children }: DialogProps) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -23,7 +24,7 @@ export function Dialog({ title, isBusy, onClose, children }: DialogProps) {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={isWide ? 'dialog wide' : 'dialog'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         if (isBusy) event.preventDefault();
