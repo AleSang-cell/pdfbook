@@ -36,21 +36,23 @@ Una app web para leer y estudiar PDFs en la compu, con una biblioteca personal d
 1. Pantalla de bienvenida con "Entrar" y "Crear cuenta".
 2. Registro con nombre, email y contraseña.
 3. Entra directo a la biblioteca vacía, con el mensaje "Subí tu primer libro".
-4. La sesión queda abierta para la próxima vez.
+4. La sesión queda abierta para la próxima vez. Vence después de 30 días sin usar la app.
 
 ### 2. Subir un libro
-1. Arrastrar el PDF o usar el botón "Subir"; se muestra una barra de progreso.
-2. La app propone título y autor (metadatos del PDF) y genera la portada con la primera página.
-3. Formulario corto para corregir título y autor y agregar etiquetas.
-4. Al confirmar, el libro aparece en la biblioteca.
+1. Arrastrar el PDF o usar el botón "Subir". Se sube un libro por vez.
+2. El navegador analiza el archivo antes de subirlo: propone título y autor (metadatos del PDF) y genera la portada con la primera página. Si no hay título en los metadatos, propone el nombre del archivo.
+3. Formulario corto para corregir título (obligatorio) y autor (opcional). Las etiquetas se suman en la etapa 5.
+4. Al confirmar, recién ahí se sube el archivo, con una barra de progreso. Si se cancela antes, no se sube nada.
+5. Al terminar, el libro aparece en la biblioteca.
 
 Casos borde:
 - **PDF sin texto:** se sube igual, con aviso de que no se va a poder subrayar.
-- **Duplicado:** se avisa que el archivo ya está en la biblioteca.
+- **Duplicado:** se avisa, antes de subirlo, que el archivo ya está en la biblioteca.
 - **Archivo muy grande:** se rechaza si supera el máximo.
+- **PDF dañado o con contraseña:** se rechaza con un mensaje claro.
 
 ### 3. Abrir un libro y leer
-1. Biblioteca con tarjetas: portada, título, autor, barra de progreso.
+1. Biblioteca con tarjetas: portada, título, autor, barra de progreso (desde la etapa 3). Los libros más nuevos van primero.
 2. Al abrir un libro, retoma en la página donde se dejó.
 3. Pantalla de lectura: PDF centrado en una columna, barra superior mínima (título, página actual / total, botones). La barra se oculta sola tras unos segundos sin mover el mouse.
 4. **Scroll continuo**, como un documento. La "página actual" es la que ocupa más espacio en pantalla.
@@ -95,12 +97,12 @@ Casos borde:
 **user_settings**: user_id, tema (claro / sepia / oscuro), modo de zoom (ancho / página). Uno por usuario; los ajustes son globales.
 
 **books**
-- id, user_id, título, autor
+- id, user_id, título, autor (opcional)
 - ruta del archivo, ruta de la portada, tamaño, cantidad de páginas
 - `file_hash`: huella del archivo, única por usuario (detecta duplicados)
 - `has_text`: si el PDF tiene texto (para el aviso de "no se puede subrayar")
-- `last_page`, `last_position`: para retomar donde se dejó
-- fecha de creación, fecha de última lectura
+- fecha de creación
+- `last_page`, `last_position` y fecha de última lectura: para retomar donde se dejó (se agregan en la etapa 3)
 
 **tags**: id, user_id, nombre.
 **book_tags**: book_id, tag_id (muchos a muchos).
@@ -129,7 +131,7 @@ pdfbook/
 
 ### Autenticación: JWT
 - **Access token**: vida corta (~15 min). Se guarda en memoria en el frontend (no en localStorage) y se manda en el header `Authorization: Bearer`.
-- **Refresh token**: vida larga (30 días), en una cookie `httpOnly`. Sirve para pedir un access token nuevo sin volver a loguearse ("la sesión queda abierta").
+- **Refresh token**: vida larga (30 días, que vuelven a contar con cada refresh), en una cookie `httpOnly`. Sirve para pedir un access token nuevo sin volver a loguearse ("la sesión queda abierta").
 - Contraseñas hasheadas con argon2id.
 - Al cerrar sesión se invalida el refresh token. Requiere guardar los refresh tokens (o su hash) en una tabla `refresh_tokens`.
 - Ojo: un `<img>` o un enlace directo no mandan el header. El PDF se pide con `fetch` / la opción de headers de react-pdf, y las portadas también se piden con `fetch` (o se sirven con una URL firmada de corta duración).
@@ -143,11 +145,11 @@ pdfbook/
 - `GET /auth/me`
 
 **Libros**
-- `GET /books` (con filtro por etiqueta)
+- `GET /books` (incluye `file_hash`, para detectar duplicados antes de subir; filtro por etiqueta en la etapa 5)
 - `POST /books` (subida del PDF)
 - `GET /books/:id`
-- `PATCH /books/:id` (título, autor, etiquetas)
-- `DELETE /books/:id`
+- `PATCH /books/:id` (título y autor; etiquetas en la etapa 5)
+- `DELETE /books/:id` (borra también el PDF y la portada; la interfaz pide confirmación)
 - `GET /books/:id/file` (el PDF, con soporte de rangos)
 - `GET /books/:id/cover`
 - `PUT /books/:id/progress` (última página y posición)
@@ -167,15 +169,17 @@ pdfbook/
 Regla en todos: el servidor verifica que el recurso pertenezca al usuario del token.
 
 ### Manejo de archivos
-1. **Antes de subir (en el navegador):** con PDF.js se leen título, autor y cantidad de páginas, se detecta si tiene texto y se genera la portada como imagen de la página 1. Así el servidor no necesita librerías nativas para renderizar.
-2. **Subida:** `multipart/form-data` con el PDF y la portada (multer), límite de 100 MB, solo `application/pdf`.
-3. **En el servidor:** se calcula el hash SHA-256; si ya existe para ese usuario, se responde que es duplicado.
-4. **Guardado:** `uploads/<userId>/<bookId>.pdf` y `uploads/<userId>/<bookId>.webp`, con nombres generados (nunca el nombre original).
+1. **Antes de subir (en el navegador):** con PDF.js se leen título, autor y cantidad de páginas, se detecta si tiene texto (en hasta 10 páginas repartidas por el libro), se calcula el hash SHA-256 y se genera la portada con la página 1, como JPEG de unos 600 px de ancho. Si el hash ya está en la biblioteca, no se sube. Así el servidor no necesita librerías nativas para renderizar.
+2. **Subida:** `multipart/form-data` con el PDF y la portada (multer), límite de 100 MB, solo `application/pdf`. Si se supera el límite, se responde 413.
+3. **En el servidor:** el archivo va primero a una carpeta temporal. Se valida que sea un PDF y se vuelve a calcular el hash; si ya existe para ese usuario, se responde que es duplicado. Si algo falla, se borra todo lo subido.
+4. **Guardado:** `uploads/<userId>/<bookId>.pdf` y `uploads/<userId>/<bookId>.jpg`, con nombres generados (nunca el nombre original).
 5. **Servir el PDF:** con soporte de rangos (HTTP Range), así PDF.js va pidiendo partes y el libro abre rápido aunque pese mucho.
 
 ## Orden de construcción (aprobado)
 1. Monorepo, base de datos y autenticación
-2. Subir libros y mostrar la biblioteca
+2. Subir libros, mostrar la biblioteca, corregir título y autor, y borrar
 3. El lector (scroll continuo, retomar, temas)
 4. Subrayados y notas
 5. Vista de Notas y etiquetas
+
+Las acciones "Leer" y "Notas" de cada libro aparecen recién cuando funcionan (etapas 3 y 5).
