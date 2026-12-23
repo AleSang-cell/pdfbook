@@ -9,10 +9,11 @@ interface HighlightMenuProps {
   first: Box;
   last: Box;
   view: Box;
-  /** El que usa el atajo. */
-  lastColor: HighlightColor;
-  /** Solo para texto recién seleccionado. */
-  onHighlight?: (color: HighlightColor) => void;
+  /** Es texto recién seleccionado, no un subrayado que ya existe. */
+  isNew: boolean;
+  /** El del subrayado o, si es texto nuevo, el que usa el atajo. */
+  currentColor: HighlightColor;
+  onPickColor: (color: HighlightColor) => void;
   /** Falla si el navegador no deja copiar. */
   onCopy: () => Promise<void>;
   /** Solo para un subrayado que ya existe. */
@@ -23,8 +24,9 @@ export function HighlightMenu({
   first,
   last,
   view,
-  lastColor,
-  onHighlight,
+  isNew,
+  currentColor,
+  onPickColor,
   onCopy,
   onDelete,
 }: HighlightMenuProps) {
@@ -50,28 +52,28 @@ export function HighlightMenu({
       ref={ref}
       className="highlight-menu"
       role="group"
-      aria-label={onHighlight ? 'Texto seleccionado' : 'Subrayado'}
+      aria-label={isNew ? 'Texto seleccionado' : 'Subrayado'}
       style={position ?? { visibility: 'hidden' }}
       // Un clic en el menú no tiene que perder la selección ni el foco de la lectura.
       onMouseDown={(event) => event.preventDefault()}
     >
-      {onHighlight && (
-        <>
-          {COLOR_LABELS.map(([color, label]) => (
-            <button
-              key={color}
-              className={color === lastColor ? 'color-option current' : 'color-option'}
-              type="button"
-              title={color === lastColor ? `${label} (H)` : undefined}
-              onClick={() => onHighlight(color)}
-            >
-              <span className="swatch" data-color={color} />
-              {label}
-            </button>
-          ))}
-          <span className="menu-divider" />
-        </>
-      )}
+      {COLOR_LABELS.map(([color, label]) => {
+        const isCurrent = color === currentColor;
+        return (
+          <button
+            key={color}
+            className={isCurrent ? 'color-option current' : 'color-option'}
+            type="button"
+            title={isNew && isCurrent ? `${label} (H)` : undefined}
+            aria-pressed={isNew ? undefined : isCurrent}
+            onClick={() => onPickColor(color)}
+          >
+            <span className="swatch" data-color={color} />
+            {label}
+          </button>
+        );
+      })}
+      <span className="menu-divider" />
       <button
         className="menu-action"
         type="button"

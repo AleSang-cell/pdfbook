@@ -67,7 +67,8 @@ Casos borde:
 - **Nota sobre texto:** seleccionar → "Nota" (o `N`); se subraya y se abre una cajita al lado. Se guarda sola al hacer clic afuera o con `Esc`. Queda un ícono en el margen.
 - **Nota suelta:** nota asociada a la página actual, sin texto seleccionado.
 - **Marcadores:** `B` marca o desmarca la página actual (cinta en la esquina).
-- **Editar o borrar:** clic sobre un subrayado abre el mismo menú flotante con opciones de cambiar color, editar o borrar.
+- **Editar o borrar:** clic sobre un subrayado abre el mismo menú flotante con opciones de cambiar color, editar o borrar. Borrar es inmediato, con "Deshacer" durante unos 8 segundos.
+- **Superpuestos:** se permiten, con el más corto arriba. Repetir la misma selección cambia el color en vez de duplicar.
 - **Panel lateral:** se abre con una tecla y **empuja la página hacia un costado**. Lista todas las anotaciones por página; clic para saltar. Filtros por tipo (subrayado / nota / marcador) y por color.
 - Cada subrayado se guarda con: página, texto seleccionado y posición relativa a la página (en porcentajes), para que se vea igual con cualquier zoom.
 
@@ -95,7 +96,7 @@ Casos borde:
 
 **users**: id, nombre, email (único), hash de la contraseña, fecha de creación.
 
-**user_settings**: user_id, tema (claro / sepia / oscuro), modo de zoom (ancho / página). Uno por usuario; los ajustes son globales.
+**user_settings**: user_id, tema (claro / sepia / oscuro), modo de zoom (ancho / página), último color usado para subrayar (empieza en `important`). Uno por usuario; los ajustes son globales.
 
 **books**
 - id, user_id, título, autor (opcional)
