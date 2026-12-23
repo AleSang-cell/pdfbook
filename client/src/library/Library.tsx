@@ -3,15 +3,27 @@ import { useRef, useState } from 'react';
 import { BookCard } from './BookCard';
 import { DeleteBookDialog } from './DeleteBookDialog';
 import { EditBookDialog } from './EditBookDialog';
+import { ManageTagsDialog } from './ManageTagsDialog';
+import { countTags, hasTag } from './tag-filter';
+import { TagFilter } from './TagFilter';
 import { UploadDialog } from './UploadDialog';
 import { useBooks } from './useBooks';
 import { useFileDrop } from './useFileDrop';
 
-type OpenDialog = { action: 'edit' | 'delete'; book: Book } | { action: 'upload'; file: File };
+type OpenDialog =
+  | { action: 'edit' | 'delete'; book: Book }
+  | { action: 'upload'; file: File }
+  | { action: 'tags' };
 
-export function Library() {
-  const { state, retry, refresh, add, update, remove } = useBooks();
+interface LibraryProps {
+  /** La etiqueta por la que se filtra. */
+  tagId: string | null;
+  onTagChange: (tagId: string | null) => void;
+}
+
+export function Library({ tagId, onTagChange }: LibraryProps) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const { state, tags, retry, refresh, add, update, remove, removeTag } = useBooks(dialog === null);
   const [hasTooManyFiles, setHasTooManyFiles] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const isDragging = useFileDrop(state.status === 'ready' && !dialog, handleFiles);
@@ -35,6 +47,17 @@ export function Library() {
         </button>
       </div>
     );
+  }
+
+  const usedTags = countTags(state.books);
+  // Si ya no la tiene ningún libro, se ven todos.
+  const activeTagId = usedTags.some(({ id }) => id === tagId) ? tagId : null;
+  const visibleBooks =
+    activeTagId === null ? state.books : state.books.filter((book) => hasTag(book, activeTagId));
+
+  /** Para que un filtro que quedó sin libros no vuelva solo más adelante. */
+  function forgetUnusedFilter() {
+    if (activeTagId === null) onTagChange(null);
   }
 
   return (
@@ -66,6 +89,15 @@ export function Library() {
         </p>
       )}
 
+      {state.books.length > 0 && (usedTags.length > 0 || tags.length > 0) && (
+        <TagFilter
+          tags={usedTags}
+          activeId={activeTagId}
+          onChange={onTagChange}
+          onManage={() => setDialog({ action: 'tags' })}
+        />
+      )}
+
       {state.books.length === 0 ? (
         <div className="library-message">
           <div className="empty-shelf" aria-hidden="true" />
@@ -74,7 +106,7 @@ export function Library() {
         </div>
       ) : (
         <ul className="book-grid">
-          {state.books.map((book) => (
+          {visibleBooks.map((book) => (
             <BookCard
               key={book.id}
               book={book}
@@ -96,14 +128,28 @@ export function Library() {
         <UploadDialog
           file={dialog.file}
           refreshBooks={refresh}
-          onUploaded={add}
+          onUploaded={(book) => {
+            add(book);
+            // Si no tiene la etiqueta elegida, no se vería.
+            if (activeTagId === null || !hasTag(book, activeTagId)) onTagChange(null);
+          }}
           onClose={closeDialog}
         />
       )}
       {dialog?.action === 'edit' && (
         <EditBookDialog
           book={dialog.book}
-          onSave={(input) => update(dialog.book.id, input)}
+          onSave={(input) => {
+            forgetUnusedFilter();
+            return update(dialog.book.id, input);
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.action === 'tags' && (
+        <ManageTagsDialog
+          tags={countTags(state.books, tags)}
+          onDelete={removeTag}
           onClose={closeDialog}
         />
       )}
