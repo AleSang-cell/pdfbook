@@ -5,8 +5,8 @@ export const MAX_PDF_SIZE = 100 * MB;
 /** Una portada de 600 px de ancho pesa unos cientos de KB. */
 export const MAX_COVER_SIZE = 2 * MB;
 
-const TITLE_MAX_LENGTH = 300;
-const AUTHOR_MAX_LENGTH = 200;
+export const TITLE_MAX_LENGTH = 300;
+export const AUTHOR_MAX_LENGTH = 200;
 
 /** Los metadatos de un PDF pueden traer caracteres de control, y PostgreSQL no acepta el nulo. */
 function removeControlCharacters(value: string) {
@@ -42,6 +42,9 @@ export const createBookSchema = z.object({
     .transform((value) => value === 'true'),
 });
 
+/** Lo que se completa a mano al subir un libro. */
+export const bookDetailsSchema = createBookSchema.pick({ title: true, author: true });
+
 export const updateBookSchema = z
   .object({ title: titleSchema.optional(), author: authorSchema.optional() })
   .refine(({ title, author }) => title !== undefined || author !== undefined, {
@@ -63,5 +66,6 @@ export const bookSchema = z.object({
 
 export const bookListSchema = z.array(bookSchema);
 
+export type BookDetails = z.infer<typeof bookDetailsSchema>;
 export type UpdateBookInput = z.input<typeof updateBookSchema>;
 export type Book = z.infer<typeof bookSchema>;
