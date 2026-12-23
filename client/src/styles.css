@@ -1140,13 +1140,25 @@ button.outline-title:hover,
 
 .color-option {
   display: grid;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
   justify-items: center;
   gap: 0.3rem;
   padding: 0.45rem 0.55rem 0.35rem;
 }
 
-.highlight-menu .color-option {
+.highlight-menu .color-option,
+.entry-colors .color-option {
   font-size: 0.85rem;
+}
+
+.entry-colors .color-option:hover,
+.entry-colors .current {
+  background: var(--selected);
 }
 
 .swatch {
@@ -1233,7 +1245,7 @@ button.outline-title:hover,
 }
 
 /* Crece con el texto en los navegadores que lo permiten. En los demás, scrollea. */
-.note-editor textarea {
+.note-input textarea {
   display: block;
   field-sizing: content;
   width: 100%;
@@ -1251,16 +1263,16 @@ button.outline-title:hover,
 }
 
 /* El cursor ya muestra dónde se escribe. */
-.note-editor textarea:focus-visible {
+.note-input textarea:focus-visible {
   outline: none;
 }
 
-.note-editor textarea::placeholder {
+.note-input textarea::placeholder {
   color: var(--muted);
   opacity: 1;
 }
 
-.note-editor p {
+.note-input p {
   padding: 0 0.8rem 0.6rem;
   font-size: 0.9rem;
   color: var(--muted);
@@ -1402,10 +1414,52 @@ button.outline-title:hover,
 }
 
 .notes-entry-label {
-  justify-self: start;
   font-size: 0.9rem;
   text-decoration: none;
   color: var(--muted);
+}
+
+.notes-entry-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* Los botones son más altos que el rótulo: no tienen que separar los renglones. */
+.notes-entry-actions {
+  display: flex;
+  gap: 1.2rem;
+  margin: -0.6rem 0;
+}
+
+.notes-entry.editing {
+  background: none;
+  cursor: auto;
+}
+
+.entry-editor {
+  margin-top: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.entry-editor:focus-within {
+  border-color: var(--accent);
+}
+
+.entry-colors {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.3rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.entry-editor .note-input textarea {
+  max-height: 24rem;
+  font-size: 1.15rem;
+  line-height: 1.45;
 }
 
 .notes-entry .annotation-text {

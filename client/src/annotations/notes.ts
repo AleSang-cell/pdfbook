@@ -32,3 +32,9 @@ export function getNoteAnchor(annotation: Notable) {
   if (annotation.type === 'page_note') return { first: PAGE_TOP, last: PAGE_TOP };
   return { first: annotation.rects[0]!, last: annotation.rects.at(-1)! };
 }
+
+/** Lo que dice el aviso para deshacer. */
+export function getDeletedMessage({ type, note }: Notable) {
+  if (type === 'page_note') return 'Borraste la nota.';
+  return note ? 'Borraste el subrayado y su nota.' : 'Borraste el subrayado.';
+}

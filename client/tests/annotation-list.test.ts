@@ -47,6 +47,12 @@ test('elegir el mismo color lo quita, y no se combina con los marcadores', () =>
   expect(filterByColor(bookmarks, 'review')).toEqual({ type: 'all', color: 'review' });
 });
 
+test('la que se está editando no desaparece aunque ya no cumpla el filtro', () => {
+  const filter = { ...NO_FILTER, color: 'doubt' as const };
+  const ids = listAnnotations(annotations, filter, 'arriba').map(({ id }) => id);
+  expect(ids).toEqual(['primera', 'arriba', 'abajo']);
+});
+
 test('se separa por página, sin perder el orden', () => {
   const pages = groupByPage(listAnnotations(annotations, NO_FILTER));
   expect(pages.map(([page, list]) => [page, list.map(({ id }) => id)])).toEqual([
