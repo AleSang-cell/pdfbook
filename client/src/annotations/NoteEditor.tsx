@@ -12,10 +12,11 @@ interface NoteEditorProps {
   view: Box;
   pageRight: number;
   onSave: (text: string) => void;
+  onClose: () => void;
 }
 
 /** Se guarda sola al cerrarse, de cualquier forma que se cierre. */
-export function NoteEditor({ annotation, first, last, view, pageRight, onSave }: NoteEditorProps) {
+export function NoteEditor({ annotation, first, last, view, pageRight, onSave, onClose }: NoteEditorProps) {
   const { ref, size } = useElementSize<HTMLDivElement>();
   const input = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(annotation.note ?? '');
@@ -62,7 +63,14 @@ export function NoteEditor({ annotation, first, last, view, pageRight, onSave }:
         maxLength={NOTE_MAX_LENGTH}
         value={text}
         onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          // Al escribir con un método de entrada, Enter confirma la palabra.
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          onClose();
+        }}
       />
+      <p>Enter guarda · Shift + Enter, otro renglón</p>
       {text.length >= NOTE_MAX_LENGTH && (
         <p role="status">Llegaste al máximo de {NOTE_MAX_LENGTH.toLocaleString('es-AR')} caracteres.</p>
       )}

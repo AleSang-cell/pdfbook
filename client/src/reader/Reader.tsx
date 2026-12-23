@@ -241,6 +241,11 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     }
   }
 
+  function closeNote() {
+    highlighting.closeNote();
+    scroller.current?.focus();
+  }
+
   function renderNoteEditor(view: PageView) {
     const { noted } = highlighting;
     if (!noted) return null;
@@ -255,6 +260,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         view={getVisibleBox(view)}
         pageRight={getRectBox(view, page, { x: 0, y: 0, width: 100, height: 100 }).right}
         onSave={(text) => highlighting.saveNote(noted, text)}
+        onClose={closeNote}
       />
     );
   }
@@ -309,8 +315,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         if (highlighting.noted) {
-          highlighting.closeNote();
-          scroller.current?.focus();
+          closeNote();
         } else if (highlighting.target) {
           highlighting.close();
           scroller.current?.focus();

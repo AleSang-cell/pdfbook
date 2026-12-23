@@ -1232,7 +1232,7 @@ button.outline-title:hover,
   field-sizing: content;
   width: 100%;
   height: auto;
-  min-height: 7rem;
+  min-height: 5.5rem;
   max-height: 16rem;
   padding: 0.7rem 0.8rem;
   border: 0;
