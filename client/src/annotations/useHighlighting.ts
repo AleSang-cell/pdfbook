@@ -156,6 +156,21 @@ export function useHighlighting({
       setActiveId(null);
       setNoted(annotation);
     },
+    addPageNote(page: number) {
+      setActiveId(null);
+      setNoted(createPageNoteDraft(page));
+      selection.clear();
+    },
+    /**
+     * Desde el panel. En un subrayado abre el menú, que lleva a su nota: así también se puede cambiar
+     * o borrar uno que está sobre un enlace.
+     */
+    open(annotation: Notable) {
+      const isHighlight = annotation.type === 'highlight';
+      setActiveId(isHighlight ? annotation.id : null);
+      setNoted(isHighlight ? null : annotation);
+      selection.clear();
+    },
     saveNote(annotation: Notable, text: string) {
       const removed = onSaveNote(annotation, text);
       if (removed) setDeleted(removed);

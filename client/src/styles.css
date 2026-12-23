@@ -571,11 +571,21 @@ h1.brand {
   /* Oscurece el fondo y deja ver las letras. */
   --highlight-blend: multiply;
 
+  /* Lo que ocupa el panel de anotaciones, y dónde termina lo que llega hasta el borde. */
+  --panel-width: 0px;
+  --right-edge: var(--scrollbar-width);
+
   position: relative;
   height: 100vh;
   overflow: hidden;
   color: var(--text);
   background: var(--desk);
+}
+
+/* La barra de scroll del navegador queda al lado del panel, no en el borde. */
+.reader[data-panel] {
+  --panel-width: 20.5rem;
+  --right-edge: 0px;
 }
 
 /* Los temas son del lector: el resto de la app sigue igual. */
@@ -642,7 +652,7 @@ h1.brand {
 /* Tapa las páginas en vez de correrlas, y deja libre la barra de scroll del navegador. */
 .reader-bar {
   position: absolute;
-  inset: 0 var(--scrollbar-width) auto 0;
+  inset: 0 var(--right-edge) auto 0;
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
@@ -705,6 +715,21 @@ h1.brand {
   opacity: 0.5;
   background: none;
   cursor: default;
+}
+
+.icon-button.with-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  padding: 0 0.7rem;
+  font: inherit;
+}
+
+@media (max-width: 1100px) {
+  .icon-button.with-label span {
+    display: none;
+  }
 }
 
 .reader-tools {
@@ -772,7 +797,7 @@ h1.brand {
 .search-box {
   position: absolute;
   top: 60px;
-  right: calc(var(--scrollbar-width) + 0.5rem);
+  right: calc(var(--panel-width) + var(--scrollbar-width) + 0.5rem);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -814,7 +839,7 @@ h1.brand {
 
 .outline-panel {
   position: absolute;
-  inset: 52px var(--scrollbar-width) 0 auto;
+  inset: 52px var(--right-edge) 0 auto;
   z-index: 1;
   width: 21rem;
   padding: 1.4rem 1rem;
@@ -893,8 +918,125 @@ button.outline-title:hover,
   background: var(--selected);
 }
 
+/* Empuja la página: `.reader-content` le deja el lugar. El índice se abre encima. */
+.annotations-panel {
+  position: absolute;
+  inset: 52px 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: var(--panel-width);
+  padding: 1.4rem 1rem;
+  background: var(--background);
+}
+
+.annotations-panel h2 {
+  margin-bottom: 0.8rem;
+  font-size: 1.4rem;
+}
+
+.annotations-panel > .button {
+  flex: none;
+  margin-top: 1rem;
+}
+
+.type-filters,
+.color-filters {
+  display: flex;
+  flex: none;
+  gap: 0.1rem;
+}
+
+.color-filters {
+  margin-bottom: 0.6rem;
+}
+
+.filter-option {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+
+.filter-option:hover,
+.filter-option[aria-pressed='true'] {
+  background: var(--selected);
+}
+
+.filter-option .swatch {
+  width: 22px;
+  border-radius: 4px;
+}
+
+/* Scrollea solo la lista: los filtros y el botón quedan siempre a mano. */
+.annotation-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.annotation-list li {
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.annotation-entry {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.6rem 0.5rem;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+
+.annotation-entry:hover {
+  background: var(--selected);
+}
+
+/* El contorno no se puede salir de la lista, que lo recortaría. */
+.annotation-entry:focus-visible {
+  outline-offset: -2px;
+}
+
+.annotation-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.annotation-text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+/* El color es claro en los tres temas. */
+.annotation-text mark {
+  color: #33271d;
+  background: var(--color);
+}
+
 .reader-content {
   height: 100%;
+  margin-right: var(--panel-width);
 }
 
 .reader-document {
@@ -1140,7 +1282,7 @@ button.outline-title:hover,
 .reader-alerts {
   position: absolute;
   bottom: 1.2rem;
-  left: 50%;
+  left: calc((100% - var(--panel-width)) / 2);
   z-index: 1;
   display: grid;
   justify-items: center;
