@@ -244,6 +244,84 @@ h1.brand {
   border-color: var(--error);
 }
 
+.field-hint {
+  font-size: 0.9rem;
+}
+
+.tag-list,
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-list li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: 0.7rem;
+  border-radius: 4px;
+  background: var(--selected);
+}
+
+.tag-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-list button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+
+.tag-list button:hover {
+  color: var(--error);
+}
+
+.tag-list svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tag-suggestions button {
+  max-width: 100%;
+  min-height: 2.1rem;
+  padding: 0 0.7rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+
+.tag-suggestions button:hover {
+  background: var(--selected);
+}
+
+.tag-list button:disabled,
+.tag-suggestions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .top-bar {
   display: flex;
   align-items: center;
@@ -365,6 +443,14 @@ h1.brand {
 .book-author {
   margin-top: 0.1rem;
   -webkit-line-clamp: 1;
+}
+
+.book-tags {
+  margin-top: 0.15rem;
+  overflow: hidden;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .book-shelf {

@@ -2,12 +2,15 @@ import { bookDetailsSchema, validate, type Book, type BookDetails } from '@pdfbo
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { uploadBook } from '../api/books';
 import { ApiRequestError, getErrorMessage } from '../api/client';
+import { saveTags } from '../api/tags';
 import { Dialog } from '../components/Dialog';
 import { Form } from '../components/Form';
 import type { PdfAnalysis } from '../pdf/analyze-pdf';
 import { RejectedFileError } from '../pdf/rejected-file-error';
 import { CoverPreview } from './CoverPreview';
 import { prepareUpload } from './prepare-upload';
+import { getTagNames, toTagDraft } from './tag-draft';
+import { TagField } from './TagField';
 
 interface UploadDialogProps {
   file: File;
@@ -26,6 +29,7 @@ export function UploadDialog({ file, refreshBooks, onUploaded, onClose }: Upload
   const [preparation, setPreparation] = useState<Preparation>({ status: 'analyzing' });
   /** De 0 a 1, o `null` si no se está subiendo. */
   const [progress, setProgress] = useState<number | null>(null);
+  const [tagDraft, setTagDraft] = useState(() => toTagDraft([]));
   const uploadController = useRef<AbortController>(null);
 
   const prepare = useEffectEvent((signal: AbortSignal) =>
@@ -55,8 +59,9 @@ export function UploadDialog({ file, refreshBooks, onUploaded, onClose }: Upload
     uploadController.current = controller;
     setProgress(0);
     try {
+      const tagIds = await saveTags(getTagNames(tagDraft));
       const book = await uploadBook(
-        { ...details, pdf: file, cover, pageCount, hasText },
+        { ...details, pdf: file, cover, pageCount, hasText, tagIds },
         { signal: controller.signal, onProgress: setProgress },
       );
       onUploaded(book);
@@ -136,6 +141,7 @@ export function UploadDialog({ file, refreshBooks, onUploaded, onClose }: Upload
               </button>
             }
           >
+            <TagField draft={tagDraft} isDisabled={isUploading} onChange={setTagDraft} />
             {!preparation.analysis.hasText && (
               <p className="notice">
                 Este PDF no tiene texto, probablemente porque es un escaneo. Lo podés subir igual,

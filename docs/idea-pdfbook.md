@@ -41,7 +41,7 @@ Una app web para leer y estudiar PDFs en la compu, con una biblioteca personal d
 ### 2. Subir un libro
 1. Arrastrar el PDF o usar el botón "Subir". Se sube un libro por vez.
 2. El navegador analiza el archivo antes de subirlo: propone título y autor (metadatos del PDF) y genera la portada con la primera página. Si no hay título en los metadatos, propone el nombre del archivo.
-3. Formulario corto, con la portada al lado, para corregir título (obligatorio) y autor (opcional). Las etiquetas se suman en la etapa 5.
+3. Formulario corto, con la portada al lado, para corregir título (obligatorio) y autor (opcional). También se le pueden poner etiquetas: `Enter` agrega una, y se sugieren las que ya existen. Las nuevas se crean recién al confirmar.
 4. Al confirmar, recién ahí se sube el archivo, con una barra de progreso. Si se cancela antes, no se sube nada.
 5. Al terminar, el libro aparece en la biblioteca.
 
@@ -52,7 +52,7 @@ Casos borde:
 - **PDF dañado o con contraseña:** se rechaza con un mensaje claro.
 
 ### 3. Abrir un libro y leer
-1. Biblioteca con tarjetas: portada, título, autor, barra de progreso (desde la etapa 3). Los libros más nuevos van primero.
+1. Biblioteca con tarjetas: portada, título, autor, etiquetas, barra de progreso (desde la etapa 3). Los libros más nuevos van primero.
 2. Al abrir un libro, retoma en la página donde se dejó.
 3. Pantalla de lectura: PDF centrado en una columna, barra superior mínima (título, página actual / total, botones). La barra se oculta sola tras unos segundos sin mover el mouse.
 4. **Scroll continuo**, como un documento. La "página actual" es la que ocupa más espacio en pantalla.
