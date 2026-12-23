@@ -1,7 +1,8 @@
-import type { Book } from '@pdfbook/shared';
+import type { Book, Settings } from '@pdfbook/shared';
 import { useRef, useState, type CSSProperties } from 'react';
 import { fetchBookRange } from '../api/books';
 import { getErrorMessage } from '../api/client';
+import { saveSettings } from '../api/settings';
 import { PdfDocument, type OpenDocument } from '../pdf/PdfDocument';
 import { OutlinePanel } from './OutlinePanel';
 import { PageInput } from './PageInput';
@@ -11,16 +12,24 @@ import { ReaderError } from './ReaderError';
 import { useAutoHide } from './useAutoHide';
 import { useSaveProgress } from './useSaveProgress';
 
-interface DownloadError {
+interface ReaderAlert {
   message: string;
   retry: () => void;
 }
 
-export function Reader({ book }: { book: Book }) {
+interface ReaderProps {
+  book: Book;
+  /** Se usan los del primer render. */
+  initialSettings: Settings;
+}
+
+export function Reader({ book, initialSettings }: ReaderProps) {
+  const [settings, setSettings] = useState(initialSettings);
+  const latestSettings = useRef(initialSettings);
   const [document, setDocument] = useState<OpenDocument | null>(null);
   const [currentPage, setCurrentPage] = useState(book.progress?.lastPage ?? 1);
   const saveProgress = useSaveProgress(book.id);
-  const [downloadError, setDownloadError] = useState<DownloadError | null>(null);
+  const [alert, setAlert] = useState<ReaderAlert | null>(null);
   const [hasError, setHasError] = useState(false);
   const [isOutlineOpen, setIsOutlineOpen] = useState(false);
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
@@ -47,6 +56,23 @@ export function Reader({ book }: { book: Book }) {
     }
   }
 
+  function changeSettings(change: Partial<Settings>) {
+    const next = { ...settings, ...change };
+    setSettings(next);
+    latestSettings.current = next;
+    save();
+  }
+
+  /** Siempre los últimos, también al reintentar. */
+  function save() {
+    saveSettings(latestSettings.current).catch((error: unknown) => {
+      setAlert({
+        message: `No guardamos tus ajustes. ${getErrorMessage(error)}`,
+        retry: save,
+      });
+    });
+  }
+
   function closeOutline() {
     setIsOutlineOpen(false);
     scroller.current?.focus();
@@ -57,6 +83,7 @@ export function Reader({ book }: { book: Book }) {
   return (
     <div
       className="reader"
+      data-theme={settings.theme}
       style={{ '--scrollbar-width': `${scrollbarWidth}px` } as CSSProperties}
       onMouseMove={({ clientX: x, clientY: y, buttons }) => {
         // Al scrollear, el navegador avisa aunque el mouse esté quieto. Y al seleccionar texto, la
@@ -72,9 +99,12 @@ export function Reader({ book }: { book: Book }) {
       <ReaderBar
         ref={bar}
         title={book.title}
+        settings={settings}
         isVisible={isVisible}
         isOutlineOpen={isOutlineOpen}
         isLoading={!document}
+        onChangeSettings={changeSettings}
+        onMouseUse={() => scroller.current?.focus()}
         onToggleOutline={() => (isOutlineOpen ? closeOutline() : setIsOutlineOpen(true))}
         onFocus={show}
       >
@@ -106,7 +136,7 @@ export function Reader({ book }: { book: Book }) {
             setHasError(true);
           }}
           onDownloadError={(error, retry) =>
-            setDownloadError({ message: getErrorMessage(error), retry })
+            setAlert({ message: getErrorMessage(error), retry })
           }
           onLinkClick={(destination) => void goToDestination(destination)}
           loading={<p className="loading">Abriendo el libro…</p>}
@@ -116,6 +146,7 @@ export function Reader({ book }: { book: Book }) {
               ref={scroller}
               pageCount={document.pageCount}
               firstPageSize={document.firstPageSize}
+              zoom={settings.zoom}
               initialProgress={book.progress}
               onCurrentPageChange={setCurrentPage}
               onProgress={saveProgress}
@@ -123,15 +154,15 @@ export function Reader({ book }: { book: Book }) {
             />
           )}
         </PdfDocument>
-        {downloadError && (
+        {alert && (
           <div className="reader-alert" role="alert">
-            <p>{downloadError.message}</p>
+            <p>{alert.message}</p>
             <button
               className="button"
               type="button"
               onClick={() => {
-                setDownloadError(null);
-                downloadError.retry();
+                setAlert(null);
+                alert.retry();
               }}
             >
               Reintentar
