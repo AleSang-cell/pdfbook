@@ -1,4 +1,9 @@
-import { createAnnotation, deleteAnnotation, fetchAnnotations } from '../api/annotations';
+import {
+  createAnnotation,
+  deleteAnnotation,
+  fetchAnnotations,
+  updateHighlight,
+} from '../api/annotations';
 import { createAnnotationStore, type AnnotationStore } from './annotation-store';
 
 /** Los libros con cambios sin guardar. Siguen acá al cerrar el lector, hasta que se guarden. */
@@ -16,6 +21,7 @@ export function openAnnotations(bookId: string) {
     {
       load: () => fetchAnnotations(bookId),
       create: (input) => createAnnotation(bookId, input),
+      update: updateHighlight,
       remove: deleteAnnotation,
     },
     (hasPending) => {

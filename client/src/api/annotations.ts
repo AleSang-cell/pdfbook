@@ -2,6 +2,7 @@ import {
   annotationListSchema,
   annotationSchema,
   type CreateAnnotationInput,
+  type UpdateHighlightInput,
 } from '@pdfbook/shared';
 import { api, ApiRequestError } from './client';
 
@@ -18,6 +19,17 @@ export async function createAnnotation(bookId: string, input: CreateAnnotationIn
   const body = JSON.stringify(input);
   const response = await api.request(`/books/${bookId}/annotations`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: body.length <= KEEPALIVE_MAX_LENGTH,
+  });
+  return annotationSchema.parse(await response.json());
+}
+
+export async function updateHighlight(id: string, changes: UpdateHighlightInput) {
+  const body = JSON.stringify(changes);
+  const response = await api.request(`/annotations/${id}`, {
+    method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body,
     keepalive: body.length <= KEEPALIVE_MAX_LENGTH,
