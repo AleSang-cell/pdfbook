@@ -1,6 +1,19 @@
-import type { Annotation, HighlightColor, Rect } from '@pdfbook/shared';
+import type { Annotation, CreateAnnotationInput, HighlightColor, Rect } from '@pdfbook/shared';
 
 export type Highlight = Extract<Annotation, { type: 'highlight' }>;
+
+/** Para volver a crear un subrayado tal como está, con el mismo `id`. */
+export function toHighlightInput({
+  id,
+  type,
+  page,
+  color,
+  text,
+  rects,
+  note,
+}: Highlight): CreateAnnotationInput {
+  return { id, type, page, color, text, rects, note };
+}
 
 export const COLOR_LABELS: [HighlightColor, string][] = [
   ['important', 'Importante'],

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react';
 import { readSelection, type PageSelection } from '../pdf/read-selection';
 
+/** El menú y la nota: un clic ahí no empieza a seleccionar texto del libro. */
+export const FLOATING_SELECTOR = '.highlight-menu, .note-editor';
+
 interface SelectionEnd {
   node: Node;
   offset: number;
@@ -53,8 +56,8 @@ export function useTextSelection(root: RefObject<HTMLElement | null>, isEnabled:
       timer = setTimeout(update);
     }
     function handlePointerDown(event: PointerEvent) {
-      const isInMenu = event.target instanceof Element && event.target.closest('.highlight-menu');
-      if (event.button !== 0 || isInMenu) return;
+      const isFloating = event.target instanceof Element && event.target.closest(FLOATING_SELECTOR);
+      if (event.button !== 0 || isFloating) return;
       isDragging = true;
       wasOverPage = isOverPage(event);
       lastEnd = null;

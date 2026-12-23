@@ -41,7 +41,8 @@ function createStore(initial: Annotation[] = []) {
         ({ ...input, createdAt: DATE, updatedAt: DATE }) as Annotation,
     ),
     update: vi.fn(
-      async (id: string, { color }: UpdateHighlightInput) => storedHighlight(id, color),
+      async (id: string, { color, note }: UpdateHighlightInput) =>
+        ({ ...storedHighlight(id, color), note: note ?? null }) as Annotation,
     ),
     remove: vi.fn<(id: string) => Promise<void>>(async () => {}),
   };
@@ -52,8 +53,12 @@ function createStore(initial: Annotation[] = []) {
     store
       .getSnapshot()
       .annotations.map((annotation) => annotation.type === 'highlight' && annotation.color);
+  const getNotes = () =>
+    store
+      .getSnapshot()
+      .annotations.map((annotation) => annotation.type === 'highlight' && annotation.note);
   const settle = () => vi.advanceTimersByTimeAsync(0);
-  return { api, store, onPendingChange, getPages, getColors, settle };
+  return { api, store, onPendingChange, getPages, getColors, getNotes, settle };
 }
 
 test('muestra el cambio antes de guardarlo, y avisa mientras está pendiente', async () => {
@@ -265,4 +270,79 @@ test('sin conexión, borrar y deshacer deja el subrayado como estaba', async () 
   expect(api.remove).toHaveBeenCalledTimes(2);
   expect(api.create).toHaveBeenCalledExactlyOnceWith(highlight('a', 'review'));
   expect(getColors()).toEqual(['review']);
+});
+
+const rejection = (status = 400) => new ApiRequestError(status, 'No se puede');
+
+test('si el servidor rechaza una nota, la conserva sin frenar los demás cambios', async () => {
+  const { api, store, onPendingChange, getNotes, settle } = createStore([storedHighlight('a')]);
+  await store.load();
+  api.update.mockRejectedValueOnce(rejection());
+
+  store.update('a', { note: 'Ver capítulo II' });
+  store.create(mark(2));
+  await settle();
+
+  expect(getNotes()).toEqual(['Ver capítulo II', false]);
+  expect(api.create).toHaveBeenCalledOnce();
+  expect(store.getSnapshot().error).toEqual({
+    message: 'No guardamos la nota. No se puede',
+    canRetry: true,
+  });
+  expect(store.isAtRisk()).toBe(true);
+  expect(onPendingChange.mock.calls).toEqual([[true]]);
+
+  store.retry();
+  await settle();
+  expect(api.update).toHaveBeenCalledTimes(2);
+  expect(store.getSnapshot().error).toBeNull();
+  expect(store.isAtRisk()).toBe(false);
+  expect(onPendingChange.mock.calls).toEqual([[true], [false]]);
+});
+
+test('si rechaza el subrayado, conserva también la nota que venía después', async () => {
+  const { api, store, getNotes, settle } = createStore();
+  await store.load();
+  api.create.mockRejectedValueOnce(rejection());
+
+  store.create(highlight('a'));
+  store.update('a', { note: 'Importa' });
+  await settle();
+  expect(getNotes()).toEqual(['Importa']);
+  expect(api.update).not.toHaveBeenCalled();
+
+  // Un cambio nuevo manda primero lo que estaba apartado.
+  store.update('a', { note: 'Importa mucho' });
+  await settle();
+  expect(api.create).toHaveBeenCalledTimes(2);
+  expect(api.update.mock.calls.map(([, { note }]) => note)).toEqual(['Importa', 'Importa mucho']);
+  expect(store.getSnapshot().error).toBeNull();
+});
+
+test('si el subrayado se borró en otra pestaña, lo vuelve a crear con la nota', async () => {
+  const { api, store, getNotes, settle } = createStore([storedHighlight('a', 'doubt')]);
+  await store.load();
+  api.update.mockRejectedValueOnce(rejection(404));
+
+  store.update('a', { note: 'Ver' });
+  await settle();
+
+  expect(api.create).toHaveBeenCalledExactlyOnceWith({ ...highlight('a', 'doubt'), note: 'Ver' });
+  expect(getNotes()).toEqual(['Ver']);
+  expect(store.getSnapshot().error).toBeNull();
+});
+
+test('borrar un subrayado con una nota rechazada quita el aviso', async () => {
+  const { api, store, getNotes, settle } = createStore([storedHighlight('a')]);
+  await store.load();
+  api.update.mockRejectedValueOnce(rejection());
+  store.update('a', { note: 'Ver' });
+  await settle();
+
+  store.remove('a');
+  await settle();
+
+  expect(getNotes()).toEqual([]);
+  expect(store.getSnapshot().error).toBeNull();
+  expect(store.isAtRisk()).toBe(false);
 });

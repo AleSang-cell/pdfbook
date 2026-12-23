@@ -8,7 +8,7 @@ import {
   groupHighlightsByPage,
   type Highlight,
 } from './highlights';
-import { useTextSelection } from './useTextSelection';
+import { FLOATING_SELECTOR, useTextSelection } from './useTextSelection';
 
 interface PagePlace {
   page: number;
@@ -50,7 +50,8 @@ interface UseHighlightingOptions {
   isEnabled: boolean;
   lastColor: HighlightColor;
   onLastColorChange: (color: HighlightColor) => void;
-  onHighlight: (parts: PageSelection[], color: HighlightColor) => void;
+  /** Uno por página: las posiciones son relativas a cada una. */
+  onHighlight: (part: PageSelection, color: HighlightColor) => Highlight;
   onChangeColor: (id: string, color: HighlightColor) => void;
   onDelete: (id: string) => void;
   onRestore: (highlight: Highlight) => void;
@@ -70,18 +71,24 @@ export function useHighlighting({
   const highlightsByPage = useMemo(() => groupHighlightsByPage(annotations), [annotations]);
   const selection = useTextSelection(root, isEnabled);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** El de la nota que se está escribiendo. */
+  const [noted, setNoted] = useState<Highlight | null>(null);
   /** El último que se borró, mientras se puede deshacer. */
   const [deleted, setDeleted] = useState<Highlight | null>(null);
 
-  // Cualquier clic afuera del menú lo cierra. Si es en un subrayado, después abre el suyo.
+  // Cualquier clic afuera del menú o de la nota los cierra. Si es en un subrayado, después abre el
+  // suyo.
+  const isOpen = activeId !== null || noted !== null;
   useEffect(() => {
-    if (activeId === null) return;
+    if (!isOpen) return;
     const handlePointerDown = ({ target }: PointerEvent) => {
-      if (!(target instanceof Element && target.closest('.highlight-menu'))) setActiveId(null);
+      if (target instanceof Element && target.closest(FLOATING_SELECTOR)) return;
+      setActiveId(null);
+      setNoted(null);
     };
     window.addEventListener('pointerdown', handlePointerDown, true);
     return () => window.removeEventListener('pointerdown', handlePointerDown, true);
-  }, [activeId]);
+  }, [isOpen]);
 
   const findAt = ({ page, x, y }: PagePoint) =>
     findHighlightAt(highlightsByPage.get(page) ?? [], x, y);
@@ -90,6 +97,9 @@ export function useHighlighting({
     const annotation = annotations.find((current) => current.id === id);
     return annotation?.type === 'highlight' ? annotation : null;
   }
+
+  const findSame = (part: PageSelection) =>
+    findSameHighlight(highlightsByPage.get(part.page) ?? [], part);
 
   function getTarget() {
     if (selection.parts.length > 0) return toTarget(null, lastColor, selection.parts);
@@ -110,17 +120,35 @@ export function useHighlighting({
     /** Devuelve `false` si no hay texto seleccionado. */
     highlight(color = lastColor) {
       if (selection.parts.length === 0) return false;
-      const newParts = selection.parts.filter((part) => {
-        const same = findSameHighlight(highlightsByPage.get(part.page) ?? [], part);
+      for (const part of selection.parts) {
+        const same = findSame(part);
         if (same) changeColor(same, color);
-        return !same;
-      });
-      onHighlight(newParts, color);
+        else onHighlight(part, color);
+      }
       onLastColorChange(color);
       setActiveId(null);
       selection.clear();
       return true;
     },
+    /** Subraya lo seleccionado, si hace falta, y abre su nota. O la del subrayado del menú. */
+    startNote() {
+      // Si abarca dos páginas, la nota va en el primero.
+      const [first] = selection.parts.map((part) => findSame(part) ?? onHighlight(part, lastColor));
+      const highlight = first ?? findHighlight(activeId);
+      if (!highlight) return false;
+      setNoted(highlight);
+      setActiveId(null);
+      selection.clear();
+      return true;
+    },
+    /** El de la nota abierta. */
+    noted: noted && (findHighlight(noted.id) ?? noted),
+    openNote(highlight: Highlight) {
+      setActiveId(null);
+      setNoted(highlight);
+    },
+    /** La nota se guarda sola al cerrarse. */
+    closeNote: () => setNoted(null),
     recolor(id: string, color: HighlightColor) {
       const highlight = findHighlight(id);
       if (highlight) changeColor(highlight, color);
