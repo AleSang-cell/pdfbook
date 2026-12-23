@@ -1,12 +1,36 @@
-import { bookListSchema, bookSchema, type BookDetails, type UpdateBookInput } from '@pdfbook/shared';
+import {
+  bookListSchema,
+  bookSchema,
+  type BookDetails,
+  type ReadingProgress,
+  type UpdateBookInput,
+} from '@pdfbook/shared';
 import { api, ApiRequestError, CONNECTION_ERROR } from './client';
 
+// Al salir del lector se guarda la posición y, a la vez, se pide la biblioteca. Los libros se leen
+// después de que terminen esos guardados, para no mostrar el progreso anterior.
+let pendingProgress: Promise<unknown> = Promise.resolve();
+
+export function saveProgress(id: string, progress: ReadingProgress) {
+  const request = api.request(`/books/${id}/progress`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(progress),
+    // Termina de enviarse aunque se cierre la pestaña.
+    keepalive: true,
+  });
+  pendingProgress = Promise.allSettled([pendingProgress, request]);
+  return request;
+}
+
 export async function fetchBooks(signal?: AbortSignal) {
+  await pendingProgress;
   const response = await api.request('/books', { signal });
   return bookListSchema.parse(await response.json());
 }
 
 export async function fetchBook(id: string, signal?: AbortSignal) {
+  await pendingProgress;
   const response = await api.request(`/books/${id}`, { signal });
   return bookSchema.parse(await response.json());
 }

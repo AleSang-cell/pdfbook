@@ -5,6 +5,8 @@ import {
   findCurrentPage,
   findPagesBetween,
   getPageWidth,
+  getReadingProgress,
+  getScrollTop,
   moveScroll,
 } from '../src/reader/page-layout';
 
@@ -71,6 +73,52 @@ describe('findCurrentPage', () => {
 
   test('si el libro entra entero en pantalla, es la primera', () => {
     expect(findCurrentPage(layoutOf(2), 0, 2000)).toBe(1);
+  });
+});
+
+describe('posición de lectura', () => {
+  const viewportHeight = 150;
+
+  test.each([0, 100, 160, 226, 500, 958])('vuelve al mismo scroll: %i', (scrollTop) => {
+    const layout = layoutOf(5);
+
+    const progress = getReadingProgress(layout, scrollTop, viewportHeight);
+
+    expect(getScrollTop(layout, progress, viewportHeight)).toBeCloseTo(scrollTop);
+  });
+
+  test('es negativa si la página actual empieza más abajo', () => {
+    // La página 2 empieza en 236.
+    expect(getReadingProgress(layoutOf(5), 186, viewportHeight)).toEqual({
+      lastPage: 2,
+      lastPosition: -0.25,
+    });
+  });
+
+  test('sirve con otro ancho de página', () => {
+    const wide = layoutOf(5, [], 200);
+
+    expect(getScrollTop(wide, { lastPage: 3, lastPosition: 0.5 }, viewportHeight)).toBe(
+      wide.tops[2]! + 200,
+    );
+  });
+
+  test('nunca se pasa de los límites que acepta el servidor', () => {
+    // Muchas páginas apaisadas entran enteras antes de la última.
+    const layout = layoutOf(9, Array.from({ length: 9 }, (_, i) => [i + 1, LANDSCAPE]));
+
+    expect(getReadingProgress(layout, layout.totalHeight - 500, 500)).toEqual({
+      lastPage: 9,
+      lastPosition: -1,
+    });
+  });
+
+  test('no se pasa del final ni de la última página', () => {
+    const layout = layoutOf(3);
+    const end = layout.totalHeight - viewportHeight;
+
+    expect(getScrollTop(layout, { lastPage: 3, lastPosition: 1 }, viewportHeight)).toBe(end);
+    expect(getScrollTop(layout, { lastPage: 8, lastPosition: 0 }, 9999)).toBe(0);
   });
 });
 

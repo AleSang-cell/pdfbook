@@ -1,3 +1,4 @@
+import type { ReadingProgress } from '@pdfbook/shared';
 import type { PageSize } from '../pdf/page-size';
 
 /** Espacio entre páginas, y antes de la primera y después de la última. */
@@ -82,6 +83,28 @@ export function findCurrentPage(layout: PageLayout, scrollTop: number, viewportH
     }
   }
   return currentPage;
+}
+
+/** La posición que se guarda para retomar. Sirve con cualquier ancho de página. */
+export function getReadingProgress(
+  layout: PageLayout,
+  scrollTop: number,
+  viewportHeight: number,
+): ReadingProgress {
+  const lastPage = findCurrentPage(layout, scrollTop, viewportHeight);
+  const position = (scrollTop - layout.tops[lastPage - 1]!) / layout.heights[lastPage - 1]!;
+  return { lastPage, lastPosition: Math.min(1, Math.max(-1, position)) };
+}
+
+/** El scroll que corresponde a una posición guardada. */
+export function getScrollTop(
+  { tops, heights, totalHeight }: PageLayout,
+  { lastPage, lastPosition }: ReadingProgress,
+  viewportHeight: number,
+) {
+  const index = Math.min(lastPage, tops.length) - 1;
+  const scrollTop = tops[index]! + lastPosition * heights[index]!;
+  return Math.max(0, Math.min(scrollTop, totalHeight - viewportHeight));
 }
 
 interface ScrollPosition {
