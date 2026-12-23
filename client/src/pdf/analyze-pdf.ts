@@ -1,13 +1,12 @@
 import { pdfjs } from 'react-pdf';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { PDFJS_ASSET_OPTIONS, PDFJS_WORKER_URL } from './pdfjs-assets';
 import { RejectedFileError } from './rejected-file-error';
 import { pickSamplePages, suggestAuthor, suggestTitle } from './suggestions';
 
 // Este módulo es el único que usa PDF.js fuera del componente de renderizado. Usa el que trae
 // react-pdf, para no tener dos versiones.
-pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
 
-const ASSETS_URL = `${import.meta.env.BASE_URL}pdfjs/`;
 const COVER_WIDTH = 600;
 /** Evita un canvas enorme si la primera página es muy alargada. */
 const COVER_MAX_HEIGHT = 1800;
@@ -88,10 +87,7 @@ export async function analyzePdf(
   signal.throwIfAborted();
   const loadingTask = pdfjs.getDocument({
     data,
-    cMapUrl: `${ASSETS_URL}cmaps/`,
-    iccUrl: `${ASSETS_URL}iccs/`,
-    standardFontDataUrl: `${ASSETS_URL}standard_fonts/`,
-    wasmUrl: `${ASSETS_URL}wasm/`,
+    ...PDFJS_ASSET_OPTIONS,
   });
   // Destruirlo corta cualquier paso que esté en curso.
   const destroy = () => void loadingTask.destroy();
