@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { findHighlightAt, type Highlight } from '../src/annotations/highlights';
+import {
+  findHighlightAt,
+  findSameHighlight,
+  groupHighlightsByPage,
+  type Highlight,
+} from '../src/annotations/highlights';
 import { getMenuPosition } from '../src/annotations/menu-position';
 import { createPageLayout, getRectBox } from '../src/reader/page-layout';
 
@@ -18,6 +23,34 @@ test('encuentra el subrayado de un punto, y el de arriba si se superponen', () =
   expect(find(20, 14)).toBe('a');
   expect(find(60, 14)).toBeUndefined();
   expect(find(50, 11)).toBe('b');
+});
+
+test('en cada página, los más cortos van arriba y a igual largo el más nuevo', () => {
+  const create = (id: string, page: number, text: string) =>
+    ({ id, page, text, type: 'highlight' }) as Highlight;
+  const pages = groupHighlightsByPage([
+    create('corto', 1, 'pampa'),
+    create('largo', 1, 'la inmensa pampa'),
+    create('otra página', 2, 'el desierto'),
+    create('corto nuevo', 1, 'llano'),
+  ]);
+
+  expect(pages.get(1)?.map(({ id }) => id)).toEqual(['largo', 'corto', 'corto nuevo']);
+  expect(pages.get(2)).toHaveLength(1);
+});
+
+test('reconoce la misma selección aunque la posición varíe un poco', () => {
+  const rect = { x: 10, y: 10, width: 8, height: 2 };
+  const current = { ...highlight('a', rect), text: 'pampa' };
+  const find = (text: string, change = {}) =>
+    findSameHighlight([current], { text, rects: [{ ...rect, ...change }] })?.id;
+
+  expect(find('pampa')).toBe('a');
+  expect(find('pampa', { x: 10.02, width: 8.9 })).toBe('a');
+  // La misma palabra en otro lugar, y otro texto en el mismo.
+  expect(find('pampa', { x: 30 })).toBeUndefined();
+  expect(find('pampa', { y: 13 })).toBeUndefined();
+  expect(find('pampas')).toBeUndefined();
 });
 
 test('pasa una posición en porcentajes al lugar que ocupa en el scroll', () => {

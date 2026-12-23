@@ -1,13 +1,14 @@
-import type { Book, Settings } from '@pdfbook/shared';
+import type { Book, HighlightColor, Settings } from '@pdfbook/shared';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getBookmarkedPages } from '../annotations/bookmarks';
 import { HighlightLayer } from '../annotations/HighlightLayer';
 import { HighlightMenu } from '../annotations/HighlightMenu';
+import { UndoNotice } from '../annotations/UndoNotice';
 import { useAnnotations } from '../annotations/useAnnotations';
 import { useHighlighting } from '../annotations/useHighlighting';
 import { fetchBookRange } from '../api/books';
 import { getErrorMessage } from '../api/client';
-import { saveSettings } from '../api/settings';
+import { saveLastColor, saveSettings } from '../api/settings';
 import { PdfDocument, type OpenDocument } from '../pdf/PdfDocument';
 import { OutlinePanel } from './OutlinePanel';
 import { PageInput } from './PageInput';
@@ -35,6 +36,8 @@ interface ReaderProps {
 export function Reader({ book, initialSettings }: ReaderProps) {
   const [settings, setSettings] = useState(initialSettings);
   const latestSettings = useRef(initialSettings);
+  /** El que tiene el servidor o se está guardando. `null` si falló. */
+  const savedColor = useRef<HighlightColor | null>(initialSettings.lastColor);
   const [document, setDocument] = useState<OpenDocument | null>(null);
   const [currentPage, setCurrentPage] = useState(book.progress?.lastPage ?? 1);
   const saveProgress = useSaveProgress(book.id);
@@ -46,7 +49,9 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     retry: retryAnnotations,
     toggleBookmark,
     addHighlights,
+    changeColor,
     remove: removeAnnotation,
+    restoreHighlight,
   } = useAnnotations(book.id);
   const bookmarkedPages = useMemo(() => getBookmarkedPages(annotations), [annotations]);
   const content = useRef<HTMLElement>(null);
@@ -54,8 +59,12 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     root: content,
     annotations,
     isEnabled: document !== null && book.hasText,
+    lastColor: settings.lastColor,
+    onLastColorChange: changeLastColor,
     onHighlight: addHighlights,
+    onChangeColor: changeColor,
     onDelete: removeAnnotation,
+    onRestore: restoreHighlight,
   });
   const [hasError, setHasError] = useState(false);
   const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
@@ -133,11 +142,26 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     }
   }
 
-  function changeSettings(change: Partial<Settings>) {
-    const next = { ...settings, ...change };
+  function applySettings(change: Partial<Settings>) {
+    const next = { ...latestSettings.current, ...change };
     setSettings(next);
     latestSettings.current = next;
+  }
+
+  function changeSettings(change: Partial<Settings>) {
+    applySettings(change);
     save();
+  }
+
+  /** Si no se puede guardar no avisa, porque no interrumpe nada: prueba de nuevo al volver a subrayar. */
+  function changeLastColor(lastColor: HighlightColor) {
+    applySettings({ lastColor });
+    if (savedColor.current === lastColor) return;
+    savedColor.current = lastColor;
+    saveLastColor(lastColor).catch((error: unknown) => {
+      console.error(error);
+      if (savedColor.current === lastColor) savedColor.current = null;
+    });
   }
 
   /** Siempre los últimos, también al reintentar. */
@@ -281,7 +305,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
               renderOverlay={(view) => {
                 const { target } = highlighting;
                 if (!target) return null;
-                const { id, text, first, last } = target;
+                const { id, color: currentColor, text, first, last } = target;
                 return (
                   <HighlightMenu
                     // Al pasar de un subrayado a otro, empieza de nuevo.
@@ -289,15 +313,13 @@ export function Reader({ book, initialSettings }: ReaderProps) {
                     first={getRectBox(view, first.page, first.rect)}
                     last={getRectBox(view, last.page, last.rect)}
                     view={getVisibleBox(view)}
-                    lastColor={highlighting.lastColor}
-                    onHighlight={
-                      id === null
-                        ? (color) => {
-                            highlighting.highlight(color);
-                            scroller.current?.focus();
-                          }
-                        : undefined
-                    }
+                    isNew={id === null}
+                    currentColor={currentColor}
+                    onPickColor={(color) => {
+                      if (id === null) highlighting.highlight(color);
+                      else highlighting.recolor(id, color);
+                      scroller.current?.focus();
+                    }}
                     onCopy={() => copyText(text)}
                     onDelete={
                       id === null
@@ -319,18 +341,32 @@ export function Reader({ book, initialSettings }: ReaderProps) {
             />
           )}
         </PdfDocument>
-        {visibleAlert && (
-          <div className="reader-alert" role="alert">
-            <p>{visibleAlert.message}</p>
-            <button
-              className="button"
-              type="button"
-              onClick={handleAlertClick}
-            >
-              {alert || annotationsError?.canRetry ? 'Reintentar' : 'Cerrar'}
-            </button>
-          </div>
-        )}
+        <div className="reader-alerts">
+          {visibleAlert && (
+            <div className="reader-alert" role="alert">
+              <p>{visibleAlert.message}</p>
+              <button
+                className="button"
+                type="button"
+                onClick={handleAlertClick}
+              >
+                {alert || annotationsError?.canRetry ? 'Reintentar' : 'Cerrar'}
+              </button>
+            </div>
+          )}
+          {highlighting.deleted && (
+            <UndoNotice
+              // Si se borra otro, el tiempo empieza de nuevo.
+              key={highlighting.deleted.id}
+              message="Borraste el subrayado."
+              onUndo={() => {
+                highlighting.undoRemove();
+                scroller.current?.focus();
+              }}
+              onExpire={highlighting.forgetDeleted}
+            />
+          )}
+        </div>
       </main>
     </div>
   );

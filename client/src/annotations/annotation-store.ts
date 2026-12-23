@@ -1,4 +1,4 @@
-import type { Annotation, CreateAnnotationInput } from '@pdfbook/shared';
+import type { Annotation, CreateAnnotationInput, UpdateHighlightInput } from '@pdfbook/shared';
 import { ApiRequestError, getErrorMessage } from '../api/client';
 
 const RETRY_DELAY = 10_000;
@@ -7,13 +7,19 @@ export interface AnnotationsApi {
   load: () => Promise<Annotation[]>;
   /** Devuelve la que quedó guardada, que puede tener otro `id` si ya había un marcador. */
   create: (input: CreateAnnotationInput) => Promise<Annotation>;
+  /** Solo para subrayados. */
+  update: (id: string, changes: UpdateHighlightInput) => Promise<Annotation>;
   remove: (id: string) => Promise<void>;
 }
 
-type Change = { type: 'create'; annotation: Annotation } | { type: 'delete'; id: string };
+type UpdateChange = { type: 'update'; id: string; changes: UpdateHighlightInput };
+type DeleteChange = { type: 'delete'; id: string };
+/** Lo que quedó en el servidor. */
+type SavedChange = { type: 'put'; annotation: Annotation } | DeleteChange;
 type PendingChange =
   | { type: 'create'; annotation: Annotation; input: CreateAnnotationInput }
-  | { type: 'delete'; id: string };
+  | UpdateChange
+  | DeleteChange;
 
 export interface AnnotationsError {
   message: string;
@@ -28,10 +34,23 @@ export interface AnnotationsSnapshot {
   error: AnnotationsError | null;
 }
 
-function applyChange(annotations: readonly Annotation[], change: Change) {
-  const id = change.type === 'create' ? change.annotation.id : change.id;
-  const others = annotations.filter((annotation) => annotation.id !== id);
-  return change.type === 'create' ? [...others, change.annotation] : others;
+function applyChange(
+  annotations: readonly Annotation[],
+  change: SavedChange | PendingChange,
+): readonly Annotation[] {
+  if (change.type === 'delete') return annotations.filter(({ id }) => id !== change.id);
+  if (change.type === 'update') {
+    return annotations.map((annotation) =>
+      annotation.id === change.id
+        ? ({ ...annotation, ...change.changes } as Annotation)
+        : annotation,
+    );
+  }
+  const { annotation } = change;
+  // Si ya estaba, conserva su lugar.
+  return annotations.some(({ id }) => id === annotation.id)
+    ? annotations.map((current) => (current.id === annotation.id ? annotation : current))
+    : [...annotations, annotation];
 }
 
 /** Un 401 no lo es: el cambio se puede guardar al volver a entrar. */
@@ -61,7 +80,7 @@ export function createAnnotationStore(
   let needsReload = false;
   let isSaving = false;
   /** Lo que se guardó durante una carga: la respuesta puede no incluirlo. */
-  let savedWhileLoading: Change[] | null = null;
+  let savedWhileLoading: SavedChange[] | null = null;
   let error: AnnotationsError | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let snapshot: AnnotationsSnapshot = { annotations: [], isLoaded, error };
@@ -73,26 +92,29 @@ export function createAnnotationStore(
   }
 
   /** Devuelve el cambio tal como quedó en el servidor. */
-  async function send(change: PendingChange): Promise<Change> {
+  async function send(change: PendingChange): Promise<SavedChange> {
     if (change.type === 'create') {
-      return { type: 'create', annotation: await api.create(change.input) };
+      return { type: 'put', annotation: await api.create(change.input) };
+    }
+    if (change.type === 'update') {
+      return { type: 'put', annotation: await api.update(change.id, change.changes) };
     }
     await api.remove(change.id);
     return change;
   }
 
-  function confirm(change: PendingChange, result: Change) {
+  function confirm(change: PendingChange, result: SavedChange) {
     pending = pending.slice(1);
     saved = applyChange(saved, result);
     savedWhileLoading?.push(result);
-    if (change.type !== 'create' || result.type !== 'create') return;
+    if (change.type !== 'create' || result.type !== 'put') return;
 
     const { id } = change.annotation;
     const { id: savedId } = result.annotation;
     if (id === savedId) return;
     // Los cambios que siguen hablan de la que se quiso crear.
     pending = pending.map((next) =>
-      next.type === 'delete' && next.id === id ? { ...next, id: savedId } : next,
+      next.type !== 'create' && next.id === id ? { ...next, id: savedId } : next,
     );
   }
 
@@ -157,6 +179,8 @@ export function createAnnotationStore(
       const annotation = { ...input, createdAt: now, updatedAt: now } as Annotation;
       change({ type: 'create', annotation, input });
     },
+    /** Solo para subrayados. */
+    update: (id: string, changes: UpdateHighlightInput) => change({ type: 'update', id, changes }),
     remove: (id: string) => change({ type: 'delete', id }),
     /** Oculta el error y vuelve a intentar lo que haya quedado sin hacer. */
     retry() {

@@ -1,4 +1,4 @@
-import type { Annotation, CreateAnnotationInput } from '@pdfbook/shared';
+import type { Annotation, CreateAnnotationInput, HighlightColor, UpdateHighlightInput } from '@pdfbook/shared';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createAnnotationStore } from '../src/annotations/annotation-store';
 import { ApiRequestError } from '../src/api/client';
@@ -7,6 +7,20 @@ const DATE = '2026-12-23T12:00:00.000Z';
 const mark = (page: number, id = `id-${page}`) => ({ id, type: 'bookmark' as const, page });
 const stored = (page: number, id?: string): Annotation => ({
   ...mark(page, id),
+  createdAt: DATE,
+  updatedAt: DATE,
+});
+const highlight = (id: string, color: HighlightColor = 'important') => ({
+  id,
+  type: 'highlight' as const,
+  page: 1,
+  color,
+  text: 'texto',
+  rects: [{ x: 10, y: 10, width: 20, height: 2 }],
+  note: null,
+});
+const storedHighlight = (id: string, color?: HighlightColor): Annotation => ({
+  ...highlight(id, color),
   createdAt: DATE,
   updatedAt: DATE,
 });
@@ -26,13 +40,20 @@ function createStore(initial: Annotation[] = []) {
       async (input: CreateAnnotationInput) =>
         ({ ...input, createdAt: DATE, updatedAt: DATE }) as Annotation,
     ),
+    update: vi.fn(
+      async (id: string, { color }: UpdateHighlightInput) => storedHighlight(id, color),
+    ),
     remove: vi.fn<(id: string) => Promise<void>>(async () => {}),
   };
   const onPendingChange = vi.fn<(hasPending: boolean) => void>();
   const store = createAnnotationStore(api, onPendingChange);
   const getPages = () => store.getSnapshot().annotations.map(({ page }) => page);
+  const getColors = () =>
+    store
+      .getSnapshot()
+      .annotations.map((annotation) => annotation.type === 'highlight' && annotation.color);
   const settle = () => vi.advanceTimersByTimeAsync(0);
-  return { api, store, onPendingChange, getPages, settle };
+  return { api, store, onPendingChange, getPages, getColors, settle };
 }
 
 test('muestra el cambio antes de guardarlo, y avisa mientras está pendiente', async () => {
@@ -200,4 +221,48 @@ test('si falla una recarga, conserva lo que había y se puede reintentar', async
   await settle();
   expect(api.load).toHaveBeenCalledTimes(3);
   expect(store.getSnapshot().error).toBeNull();
+});
+
+test('cambia el color al instante, sin mover el subrayado de lugar', async () => {
+  const { api, store, getColors, settle } = createStore([
+    storedHighlight('a'),
+    storedHighlight('b'),
+  ]);
+  await store.load();
+
+  store.update('a', { color: 'doubt' });
+  expect(getColors()).toEqual(['doubt', 'important']);
+
+  await settle();
+  expect(api.update).toHaveBeenCalledExactlyOnceWith('a', { color: 'doubt' });
+  expect(getColors()).toEqual(['doubt', 'important']);
+});
+
+test('si el servidor rechaza el color nuevo, vuelve al anterior', async () => {
+  const { api, store, getColors, settle } = createStore([storedHighlight('a')]);
+  await store.load();
+  api.update.mockRejectedValueOnce(new ApiRequestError(404, 'No encontramos esa anotación'));
+
+  store.update('a', { color: 'doubt' });
+  await settle();
+
+  expect(getColors()).toEqual(['important']);
+  expect(store.getSnapshot().error?.canRetry).toBe(false);
+});
+
+test('sin conexión, borrar y deshacer deja el subrayado como estaba', async () => {
+  const { api, store, getColors, settle } = createStore([storedHighlight('a', 'review')]);
+  await store.load();
+  api.remove.mockRejectedValueOnce(offline());
+
+  store.remove('a');
+  await settle();
+  expect(getColors()).toEqual([]);
+  store.create(highlight('a', 'review'));
+  expect(getColors()).toEqual(['review']);
+
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(api.remove).toHaveBeenCalledTimes(2);
+  expect(api.create).toHaveBeenCalledExactlyOnceWith(highlight('a', 'review'));
+  expect(getColors()).toEqual(['review']);
 });

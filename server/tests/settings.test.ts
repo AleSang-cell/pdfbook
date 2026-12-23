@@ -40,26 +40,27 @@ test('devuelve los valores por defecto si nunca se cambiaron', async () => {
 });
 
 test('guarda los ajustes y los reemplaza la próxima vez', async () => {
-  await putSettings({ theme: 'dark', zoom: 'page' }).expect(204);
-  expect(await getSettings()).toEqual({ theme: 'dark', zoom: 'page' });
+  await putSettings({ theme: 'dark', zoom: 'page', lastColor: 'doubt' }).expect(204);
+  expect(await getSettings()).toEqual({ theme: 'dark', zoom: 'page', lastColor: 'doubt' });
 
-  await putSettings({ theme: 'sepia', zoom: 'width' }).expect(204);
-  expect(await getSettings()).toEqual({ theme: 'sepia', zoom: 'width' });
+  await putSettings({ theme: 'sepia', zoom: 'width', lastColor: 'review' }).expect(204);
+  expect(await getSettings()).toEqual({ theme: 'sepia', zoom: 'width', lastColor: 'review' });
   expect(await db.select().from(userSettings)).toHaveLength(1);
 });
 
 test('cada usuario tiene los suyos', async () => {
   const beto = await createUser('beto@example.com');
 
-  await putSettings({ theme: 'dark', zoom: 'page' }).expect(204);
+  await putSettings({ theme: 'dark', zoom: 'page', lastColor: 'doubt' }).expect(204);
 
   expect(await getSettings(beto)).toEqual(DEFAULT_SETTINGS);
 });
 
 test.each([
-  [{ theme: 'rosa', zoom: 'page' }, ['theme']],
-  [{ theme: 'dark' }, ['zoom']],
-  [{}, ['theme', 'zoom']],
+  [{ theme: 'rosa', zoom: 'page', lastColor: 'doubt' }, ['theme']],
+  [{ theme: 'dark', zoom: 'page', lastColor: 'yellow' }, ['lastColor']],
+  [{ theme: 'dark', lastColor: 'doubt' }, ['zoom']],
+  [{}, ['theme', 'zoom', 'lastColor']],
 ])('rechaza %j', async (body, fields) => {
   const response = await putSettings(body).expect(400);
 
@@ -73,7 +74,7 @@ test('exige iniciar sesión', async () => {
 });
 
 test('al borrar un usuario se borran sus ajustes', async () => {
-  await putSettings({ theme: 'dark', zoom: 'page' }).expect(204);
+  await putSettings({ theme: 'dark', zoom: 'page', lastColor: 'doubt' }).expect(204);
 
   await db.delete(users);
 

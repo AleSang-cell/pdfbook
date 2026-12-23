@@ -1040,11 +1040,19 @@ button.outline-title:hover,
   text-align: center;
 }
 
-.reader-alert {
+/* Puede haber dos a la vez: un error y el aviso para deshacer. */
+.reader-alerts {
   position: absolute;
   bottom: 1.2rem;
   left: 50%;
   z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  transform: translateX(-50%);
+}
+
+.reader-alert {
   display: flex;
   align-items: center;
   gap: 1.2rem;
@@ -1052,5 +1060,4 @@ button.outline-title:hover,
   border-radius: 6px;
   background: var(--surface);
   box-shadow: 0 6px 24px rgb(51 39 29 / 30%);
-  transform: translateX(-50%);
 }

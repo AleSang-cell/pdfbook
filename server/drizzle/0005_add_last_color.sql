@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "last_color" text DEFAULT 'important' NOT NULL;
