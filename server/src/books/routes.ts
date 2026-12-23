@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { createBookSchema, updateBookSchema, type Book } from '@pdfbook/shared';
+import {
+  createBookSchema,
+  readingProgressSchema,
+  updateBookSchema,
+  type Book,
+} from '@pdfbook/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
@@ -16,6 +21,15 @@ interface BooksRouterOptions {
   bookFiles: BookFiles;
 }
 
+function toPublicProgress({
+  lastPage,
+  lastPosition,
+  lastReadAt,
+}: typeof books.$inferSelect): Book['progress'] {
+  if (lastPage === null || lastPosition === null || lastReadAt === null) return null;
+  return { lastPage, lastPosition, lastReadAt: lastReadAt.toISOString() };
+}
+
 function toPublicBook(book: typeof books.$inferSelect): Book {
   const { id, title, author, fileSize, fileHash, pageCount, hasText, createdAt } = book;
   return {
@@ -27,6 +41,7 @@ function toPublicBook(book: typeof books.$inferSelect): Book {
     pageCount,
     hasText,
     createdAt: createdAt.toISOString(),
+    progress: toPublicProgress(book),
   };
 }
 
@@ -125,6 +140,33 @@ export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOpt
       await bookFiles.remove(book);
     });
     res.status(204).end();
+  });
+
+  router.put('/:id/progress', async (req, res) => {
+    const userId = getUserId(res);
+    const { pageCount } = await findBook(userId, req.params.id);
+    const progress = parseBody(
+      readingProgressSchema.refine(({ lastPage }) => lastPage <= pageCount, {
+        error: 'El libro no tiene esa página',
+        path: ['lastPage'],
+      }),
+      req.body,
+    );
+
+    const updated = await db
+      .update(books)
+      .set({ ...progress, lastReadAt: new Date() })
+      .where(isOwnBook(userId, req.params.id))
+      .returning({ id: books.id });
+    if (updated.length === 0) throw bookNotFound();
+
+    res.status(204).end();
+  });
+
+  // `sendFile` atiende el header Range: el lector pide el PDF por partes.
+  router.get('/:id/file', async (req, res) => {
+    const { filePath } = await findBook(getUserId(res), req.params.id);
+    res.sendFile(filePath, { root: bookFiles.uploadsDir, cacheControl: false });
   });
 
   router.get('/:id/cover', async (req, res) => {
