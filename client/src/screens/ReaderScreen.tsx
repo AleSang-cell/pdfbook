@@ -1,14 +1,14 @@
 import { useParams } from 'react-router';
 import { Reader } from '../reader/Reader';
 import { ReaderError } from '../reader/ReaderError';
-import { useBook } from '../reader/useBook';
+import { useReaderData } from '../reader/useReaderData';
 
 function BookReader({ bookId }: { bookId: string }) {
-  const { state, retry } = useBook(bookId);
+  const { state, retry } = useReaderData(bookId);
 
   if (state.status === 'loading') return <p className="loading">Abriendo el libro…</p>;
   if (state.status === 'error') return <ReaderError message={state.message} onRetry={retry} />;
-  return <Reader book={state.book} />;
+  return <Reader book={state.book} initialSettings={state.settings} />;
 }
 
 export function ReaderScreen() {

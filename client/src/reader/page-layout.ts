@@ -1,4 +1,5 @@
-import type { ReadingProgress } from '@pdfbook/shared';
+import type { ReadingProgress, ZoomMode } from '@pdfbook/shared';
+import type { PageTarget } from '../pdf/destination';
 import type { PageSize } from '../pdf/page-size';
 
 /** La barra va por encima de las páginas: al ocultarse no las mueve. */
@@ -10,20 +11,18 @@ const SIDE_MARGIN = 24;
 
 /** Posición vertical de cada página, en píxeles. La página 1 es el índice 0. */
 export interface PageLayout {
-  pageWidth: number;
+  zoom: ZoomMode;
+  widths: number[];
   tops: number[];
   heights: number[];
   totalHeight: number;
 }
 
-/** Ajuste al ancho, con un tope para que las líneas no queden larguísimas. */
-export function getPageWidth(availableWidth: number) {
-  return Math.max(1, Math.min(PAGE_MAX_WIDTH, Math.floor(availableWidth) - 2 * SIDE_MARGIN));
-}
-
 interface PageLayoutOptions {
   pageCount: number;
-  pageWidth: number;
+  zoom: ZoomMode;
+  viewportWidth: number;
+  viewportHeight: number;
   /** Espacio libre arriba de todo, además del que hay entre páginas. */
   topInset: number;
   /** Las páginas ya cargadas. */
@@ -32,24 +31,46 @@ interface PageLayoutOptions {
   estimatedSize: PageSize;
 }
 
+export function getPageWidth(
+  { width, height }: PageSize,
+  {
+    zoom,
+    viewportWidth,
+    viewportHeight,
+    topInset,
+  }: Pick<PageLayoutOptions, 'zoom' | 'viewportWidth' | 'viewportHeight' | 'topInset'>,
+) {
+  const availableWidth = viewportWidth - 2 * SIDE_MARGIN;
+  const availableHeight = viewportHeight - topInset - 2 * PAGE_GAP;
+  const pageWidth =
+    zoom === 'page'
+      ? Math.min(availableWidth, (availableHeight * width) / height)
+      : // Con un tope, para que las líneas no queden larguísimas.
+        Math.min(availableWidth, PAGE_MAX_WIDTH);
+  return Math.max(1, Math.floor(pageWidth));
+}
+
 export function createPageLayout({
   pageCount,
-  pageWidth,
-  topInset,
   knownSizes,
   estimatedSize,
+  ...options
 }: PageLayoutOptions): PageLayout {
+  const widths: number[] = [];
   const tops: number[] = [];
   const heights: number[] = [];
-  let top = topInset + PAGE_GAP;
+  let top = options.topInset + PAGE_GAP;
   for (let page = 1; page <= pageCount; page += 1) {
-    const { width, height } = knownSizes.get(page) ?? estimatedSize;
-    const pageHeight = (pageWidth * height) / width;
+    const size = knownSizes.get(page) ?? estimatedSize;
+    const pageWidth = getPageWidth(size, options);
+    // En píxeles enteros, para que el texto no se vea borroso.
+    const pageHeight = Math.max(1, Math.round((pageWidth * size.height) / size.width));
+    widths.push(pageWidth);
     tops.push(top);
     heights.push(pageHeight);
     top += pageHeight + PAGE_GAP;
   }
-  return { pageWidth, tops, heights, totalHeight: top };
+  return { zoom: options.zoom, widths, tops, heights, totalHeight: top };
 }
 
 /** La última página que empieza en `y` o antes, o la primera si no hay ninguna. */
@@ -111,6 +132,14 @@ export function getScrollTop(
   const index = Math.min(lastPage, tops.length) - 1;
   const scrollTop = tops[index]! + lastPosition * heights[index]! - margin;
   return Math.max(0, Math.min(scrollTop, totalHeight - viewportHeight));
+}
+
+/** El lugar que hay a la altura `y`. Entre dos páginas, el principio de la segunda. */
+export function findTargetAt({ tops, heights }: PageLayout, y: number): PageTarget {
+  let index = Math.max(0, tops.findLastIndex((top) => top <= y));
+  if (y > tops[index]! + heights[index]! && index < tops.length - 1) index += 1;
+  const offset = (y - tops[index]!) / heights[index]!;
+  return { page: index + 1, offset: Math.min(1, Math.max(0, offset)) };
 }
 
 interface ScrollPosition {

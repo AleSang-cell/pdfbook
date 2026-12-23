@@ -1,4 +1,4 @@
-import type { ReadingProgress } from '@pdfbook/shared';
+import type { ReadingProgress, ZoomMode } from '@pdfbook/shared';
 import {
   useCallback,
   useEffect,
@@ -18,7 +18,7 @@ import {
   createPageLayout,
   findCurrentPage,
   findPagesBetween,
-  getPageWidth,
+  findTargetAt,
   getReadingProgress,
   getScrollTop,
   moveScroll,
@@ -38,6 +38,7 @@ interface PageScrollerProps {
   ref: Ref<PageScrollerHandle>;
   pageCount: number;
   firstPageSize: PageSize;
+  zoom: ZoomMode;
   /** Dónde empezar. Se usa la del primer render. */
   initialProgress: ReadingProgress | null;
   onCurrentPageChange: (page: number) => void;
@@ -58,6 +59,7 @@ export function PageScroller({
   ref,
   pageCount,
   firstPageSize,
+  zoom,
   initialProgress,
   onCurrentPageChange,
   onProgress,
@@ -69,19 +71,22 @@ export function PageScroller({
   const [knownSizes, setKnownSizes] = useState<ReadonlyMap<number, PageSize>>(new Map());
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
 
-  const pageWidth = viewport && getPageWidth(viewport.width);
+  const viewportWidth = viewport?.width;
+  const viewportHeight = viewport?.height;
   const layout = useMemo(
     () =>
-      pageWidth === null
+      viewportWidth === undefined || viewportHeight === undefined
         ? null
         : createPageLayout({
             pageCount,
-            pageWidth,
+            zoom,
+            viewportWidth,
+            viewportHeight,
             topInset: BAR_HEIGHT,
             knownSizes,
             estimatedSize: firstPageSize,
           }),
-    [pageCount, pageWidth, knownSizes, firstPageSize],
+    [pageCount, zoom, viewportWidth, viewportHeight, knownSizes, firstPageSize],
   );
 
   /**
@@ -106,7 +111,9 @@ export function PageScroller({
     const { clientWidth: width, clientHeight: height } = element;
     const firstLayout = createPageLayout({
       pageCount,
-      pageWidth: getPageWidth(width),
+      zoom,
+      viewportWidth: width,
+      viewportHeight: height,
       topInset: BAR_HEIGHT,
       knownSizes,
       estimatedSize: firstPageSize,
@@ -159,6 +166,18 @@ export function PageScroller({
     previousLayout.current = next;
     if (!element || !viewport) return;
 
+    if (previous && previous.zoom !== next.zoom) {
+      // Al ajustar a la página entra entera, así que se muestra desde arriba. Si no, se conserva lo
+      // que está justo debajo de la barra.
+      const { page, offset } =
+        next.zoom === 'page'
+          ? { page: findCurrentPage(previous, viewport.scrollTop, viewport.height), offset: 0 }
+          : findTargetAt(previous, viewport.scrollTop + TARGET_MARGIN);
+      destination.current = {
+        progress: { lastPage: page, lastPosition: offset },
+        margin: TARGET_MARGIN,
+      };
+    }
     if (destination.current) {
       scrollToDestination(next);
       return;
@@ -224,16 +243,18 @@ export function PageScroller({
             viewport.scrollTop - viewport.height,
             viewport.scrollTop + 2 * viewport.height,
           ).map((page) => {
+            const width = layout.widths[page - 1]!;
             const height = layout.heights[page - 1]!;
+            const left = Math.max(0, Math.round((viewport.width - width) / 2));
             return (
               <div
                 key={page}
                 className="page-slot"
-                style={{ top: layout.tops[page - 1], width: layout.pageWidth, height }}
+                style={{ top: layout.tops[page - 1], left, width, height }}
               >
                 <PdfPage
                   pageNumber={page}
-                  width={layout.pageWidth}
+                  width={width}
                   height={height}
                   onSize={handleSize}
                 />

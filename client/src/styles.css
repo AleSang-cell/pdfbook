@@ -555,10 +555,46 @@ h1.brand {
 }
 
 .reader {
+  --page: #fffdf8;
+  /* Lo claro de la página toma el color del papel. */
+  --page-blend: multiply;
+  --page-filter: none;
+
   position: relative;
   height: 100vh;
   overflow: hidden;
+  color: var(--text);
   background: var(--desk);
+}
+
+/* Los temas son del lector: el resto de la app sigue igual. */
+.reader[data-theme='sepia'] {
+  --background: #efe2c6;
+  --muted: #5f4e38;
+  --border: #5f4e38;
+  --desk: #dcccab;
+  --desk-edge: #d2c3a3;
+  --selected: #d5c29b;
+  --page: #f6ead0;
+}
+
+.reader[data-theme='dark'] {
+  --background: #231c16;
+  --surface: #342b22;
+  --text: #eadfcb;
+  --muted: #b5a48b;
+  --border: #b5a48b;
+  --accent: #9dc4ae;
+  --error: #f0a08f;
+  --desk: #1c1712;
+  --desk-edge: #1a1611;
+  --selected: #453a2e;
+  --page: #29221b;
+  /* Invierte la página entera, también las imágenes, y conserva los tonos aproximados. */
+  --page-blend: screen;
+  --page-filter: invert(1) hue-rotate(180deg) sepia(0.25) brightness(0.85);
+
+  color-scheme: dark;
 }
 
 /* Tapa las páginas en vez de correrlas, y deja libre la barra de scroll del navegador. */
@@ -567,7 +603,7 @@ h1.brand {
   inset: 0 var(--scrollbar-width) auto 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 1.2rem;
   padding: 0 1rem;
@@ -631,6 +667,29 @@ h1.brand {
 .reader-tools {
   display: flex;
   justify-content: flex-end;
+  gap: 0.15rem;
+}
+
+.theme-options {
+  display: flex;
+  gap: 0.15rem;
+  margin-right: 0.7rem;
+}
+
+.theme-option {
+  height: 44px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+
+.theme-option:hover,
+.theme-option[aria-pressed='true'] {
+  background: var(--selected);
 }
 
 .page-input {
@@ -774,11 +833,21 @@ button.outline-title:hover,
 
 .page-slot {
   position: absolute;
-  left: 50%;
   overflow: hidden;
-  background: #fff;
+  background: var(--page);
   box-shadow: 0 0 0 1px var(--desk-edge);
-  transform: translateX(-50%);
+  /* El canvas se mezcla solo con el fondo de su página. */
+  isolation: isolate;
+}
+
+/* react-pdf le pone fondo blanco en el atributo `style`. */
+.page-slot .react-pdf__Page {
+  background: none !important;
+}
+
+.page-slot .react-pdf__Page__canvas {
+  filter: var(--page-filter);
+  mix-blend-mode: var(--page-blend);
 }
 
 .page-error {

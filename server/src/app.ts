@@ -8,6 +8,7 @@ import { createBookFiles } from './books/files';
 import { createBooksRouter } from './books/routes';
 import type { Database } from './db/client';
 import { errorHandler, notFoundHandler } from './http-error';
+import { createSettingsRouter } from './settings/routes';
 
 interface AppOptions {
   db: Database;
@@ -32,6 +33,7 @@ export function createApp({ db, jwtSecret, secureCookies, uploadsDir }: AppOptio
   });
   app.use('/auth', createAuthRouter({ db, accessTokens, requireAuth, secureCookies }));
   app.use('/books', createBooksRouter({ db, requireAuth, bookFiles: createBookFiles(uploadsDir) }));
+  app.use('/settings', createSettingsRouter({ db, requireAuth }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

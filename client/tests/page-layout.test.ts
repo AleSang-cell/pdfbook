@@ -4,6 +4,7 @@ import {
   createPageLayout,
   findCurrentPage,
   findPagesBetween,
+  findTargetAt,
   getPageWidth,
   getReadingProgress,
   getScrollTop,
@@ -17,7 +18,10 @@ const LANDSCAPE = { width: 200, height: 100 };
 function layoutOf(pageCount: number, knownSizes: [number, PageSize][] = [], pageWidth = 100) {
   return createPageLayout({
     pageCount,
-    pageWidth,
+    zoom: 'width',
+    // Descontados los márgenes, las páginas miden `pageWidth`.
+    viewportWidth: pageWidth + 48,
+    viewportHeight: 150,
     topInset: 0,
     knownSizes: new Map(knownSizes),
     estimatedSize: PORTRAIT,
@@ -25,14 +29,26 @@ function layoutOf(pageCount: number, knownSizes: [number, PageSize][] = [], page
 }
 
 test('la página ocupa el ancho disponible, con un tope', () => {
-  expect(getPageWidth(700)).toBe(652);
-  expect(getPageWidth(2560)).toBe(900);
-  expect(getPageWidth(10)).toBe(1);
+  const widthIn = (viewportWidth: number) =>
+    getPageWidth(PORTRAIT, { zoom: 'width', viewportWidth, viewportHeight: 900, topInset: 52 });
+
+  expect(widthIn(700)).toBe(652);
+  expect(widthIn(2560)).toBe(900);
+  expect(widthIn(10)).toBe(1);
+});
+
+test('ajustada a la página, entra entera debajo de la barra', () => {
+  const options = { zoom: 'page', viewportWidth: 1048, viewportHeight: 888, topInset: 52 } as const;
+
+  // Quedan 800 px de alto y 1000 de ancho.
+  expect(getPageWidth(PORTRAIT, options)).toBe(400);
+  expect(getPageWidth(LANDSCAPE, options)).toBe(1000);
 });
 
 test('ubica las páginas con su tamaño real, o el estimado si no se conoce', () => {
   expect(layoutOf(3, [[2, LANDSCAPE]])).toEqual({
-    pageWidth: 100,
+    zoom: 'width',
+    widths: [100, 100, 100],
     tops: [18, 236, 304],
     heights: [200, 50, 200],
     totalHeight: 522,
@@ -40,9 +56,15 @@ test('ubica las páginas con su tamaño real, o el estimado si no se conoce', ()
 });
 
 test('deja lugar arriba para la barra', () => {
-  const options = { pageCount: 2, pageWidth: 100, knownSizes: new Map(), estimatedSize: PORTRAIT };
-
-  const { tops, totalHeight } = createPageLayout({ ...options, topInset: 52 });
+  const { tops, totalHeight } = createPageLayout({
+    pageCount: 2,
+    zoom: 'width',
+    viewportWidth: 148,
+    viewportHeight: 150,
+    topInset: 52,
+    knownSizes: new Map(),
+    estimatedSize: PORTRAIT,
+  });
 
   expect(tops).toEqual([70, 288]);
   expect(totalHeight).toBe(506);
@@ -139,6 +161,16 @@ describe('posición de lectura', () => {
     expect(getScrollTop(layout, { lastPage: 3, lastPosition: 1 }, viewportHeight)).toBe(end);
     expect(getScrollTop(layout, { lastPage: 8, lastPosition: 0 }, 9999)).toBe(0);
   });
+});
+
+test('findTargetAt encuentra la página y la altura', () => {
+  // Las páginas van de 18 a 218, de 236 a 436 y de 454 a 654.
+  const layout = layoutOf(3);
+
+  expect(findTargetAt(layout, 0)).toEqual({ page: 1, offset: 0 });
+  expect(findTargetAt(layout, 286)).toEqual({ page: 2, offset: 0.25 });
+  expect(findTargetAt(layout, 445)).toEqual({ page: 3, offset: 0 });
+  expect(findTargetAt(layout, 9999)).toEqual({ page: 3, offset: 1 });
 });
 
 describe('moveScroll', () => {
