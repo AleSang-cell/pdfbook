@@ -259,6 +259,38 @@ describe('POST /books', () => {
   });
 });
 
+test('recibe toda la subida antes de responder un 401, para que el navegador vea la respuesta', async () => {
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const chunk = Buffer.alloc(1024 * 1024);
+    const post = httpRequest({
+      port: (server.address() as AddressInfo).port,
+      host: '127.0.0.1',
+      path: '/books',
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer vencido',
+        'Content-Type': 'multipart/form-data; boundary=x',
+        'Content-Length': chunk.length * 2,
+      },
+    });
+    const onResponse = vi.fn();
+    post.on('response', onResponse);
+
+    post.write(chunk);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(onResponse).not.toHaveBeenCalled();
+
+    post.end(chunk);
+    await vi.waitFor(() => expect(onResponse).toHaveBeenCalledOnce());
+    expect(onResponse.mock.calls[0]![0].statusCode).toBe(401);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 describe('GET /books', () => {
   test('devuelve los libros del usuario, los más nuevos primero', async () => {
     const beto = await createUser('beto@example.com');

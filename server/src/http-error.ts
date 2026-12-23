@@ -1,5 +1,5 @@
 import { validate, type ApiError, type FieldErrors } from '@pdfbook/shared';
-import type { ErrorRequestHandler, RequestHandler } from 'express';
+import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import type { z } from 'zod';
 
 export class HttpError extends Error {
@@ -29,7 +29,19 @@ function isBadRequest(error: unknown): error is { status: number } {
   return typeof status === 'number' && status >= 400 && status < 500;
 }
 
-export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+/**
+ * Descarta lo que falte recibir. Si se responde antes, por ejemplo un 401 al empezar una subida, la
+ * conexión se puede cortar y el navegador no llega a ver la respuesta.
+ */
+async function discardBody(req: Request) {
+  if (req.complete || req.destroyed) return;
+  await new Promise<void>((resolve) => {
+    req.once('end', resolve).once('close', resolve).once('error', () => resolve());
+    req.resume();
+  });
+}
+
+export const errorHandler: ErrorRequestHandler = async (error: unknown, req, res, next) => {
   if (res.headersSent) {
     next(error);
     return;
@@ -46,5 +58,6 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
   } else {
     console.error(error);
   }
+  await discardBody(req);
   res.status(status).json(body);
 };
