@@ -59,5 +59,6 @@ export const errorHandler: ErrorRequestHandler = async (error: unknown, req, res
     console.error(error);
   }
   await discardBody(req);
-  res.status(status).json(body);
+  // `sendFile` pudo haber puesto el tipo del archivo antes de fallar, y `json` no lo reemplaza.
+  res.status(status).type('json').json(body);
 };

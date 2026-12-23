@@ -339,6 +339,47 @@ describe('GET /books/:id/cover', () => {
   });
 });
 
+describe('GET /books/:id/file', () => {
+  const getFile = (id: string, range?: string) => {
+    const get = request(app).get(`/books/${id}/file`).set('Authorization', ana.authorization);
+    return range ? get.set('Range', range) : get;
+  };
+
+  test('devuelve el PDF entero y avisa que acepta rangos', async () => {
+    const book = await uploadBook();
+
+    const response = await getFile(book.id).expect(200);
+
+    expect(response.get('Content-Type')).toBe('application/pdf');
+    expect(response.get('Accept-Ranges')).toBe('bytes');
+    expect(response.get('Cache-Control')).toBe('private, no-cache');
+    expect(response.body).toEqual(PDF);
+  });
+
+  test.each([
+    ['del principio', 'bytes=0-7', 0, 8],
+    ['del medio', 'bytes=5-9', 5, 10],
+    ['hasta el final', 'bytes=10-', 10, PDF.length],
+    ['que se pasa del final', 'bytes=10-99999', 10, PDF.length],
+  ])('devuelve solo el rango pedido: %s', async (_name, range, start, end) => {
+    const book = await uploadBook();
+
+    const response = await getFile(book.id, range).expect(206);
+
+    expect(response.get('Content-Range')).toBe(`bytes ${start}-${end - 1}/${PDF.length}`);
+    expect(response.body).toEqual(PDF.subarray(start, end));
+  });
+
+  test('responde 416 si el rango está fuera del archivo', async () => {
+    const book = await uploadBook();
+
+    const response = await getFile(book.id, `bytes=${PDF.length}-`).expect(416);
+
+    expect(response.get('Content-Type')).toMatch('application/json');
+    expect(response.body).toEqual({ message: 'La petición no es válida' });
+  });
+});
+
 describe('PUT /books/:id/progress', () => {
   const putProgress = (id: string, body: object) =>
     request(app).put(`/books/${id}/progress`).set('Authorization', ana.authorization).send(body);
@@ -454,6 +495,7 @@ describe('acceso', () => {
     ['patch', ''],
     ['delete', ''],
     ['get', '/cover'],
+    ['get', '/file'],
     ['put', '/progress'],
   ];
 

@@ -163,6 +163,12 @@ export function createBooksRouter({ db, requireAuth, bookFiles }: BooksRouterOpt
     res.status(204).end();
   });
 
+  // `sendFile` atiende el header Range: el lector pide el PDF por partes.
+  router.get('/:id/file', async (req, res) => {
+    const { filePath } = await findBook(getUserId(res), req.params.id);
+    res.sendFile(filePath, { root: bookFiles.uploadsDir, cacheControl: false });
+  });
+
   router.get('/:id/cover', async (req, res) => {
     const { coverPath } = await findBook(getUserId(res), req.params.id);
     res.sendFile(coverPath, { root: bookFiles.uploadsDir, cacheControl: false });
