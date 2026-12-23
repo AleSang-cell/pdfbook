@@ -108,7 +108,8 @@ Casos borde:
 **book_tags**: book_id, tag_id (muchos a muchos).
 
 **annotations** (una sola tabla para los tres tipos)
-- id, book_id, page
+- id (lo genera el navegador, para que repetir un guardado no duplique), book_id, page
+- un solo marcador por página
 - tipo: `highlight` / `page_note` / `bookmark`
 - color: `important` / `definition` / `example` / `doubt` / `review` (solo subrayados)
 - texto seleccionado (solo subrayados)
@@ -156,8 +157,8 @@ pdfbook/
 
 **Anotaciones**
 - `GET /books/:id/annotations` (filtros por tipo y color)
-- `POST /books/:id/annotations`
-- `PATCH /annotations/:id`
+- `POST /books/:id/annotations` (si ya estaba guardada, devuelve la que hay)
+- `PATCH /annotations/:id` (color y nota de un subrayado, o el texto de una nota suelta)
 - `DELETE /annotations/:id`
 
 **Etiquetas**

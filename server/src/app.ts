@@ -1,6 +1,7 @@
 import type { Health } from '@pdfbook/shared';
 import cookieParser from 'cookie-parser';
 import express from 'express';
+import { createAnnotationsRouter } from './annotations/routes';
 import { createAccessTokens } from './auth/access-token';
 import { createRequireAuth } from './auth/require-auth';
 import { createAuthRouter } from './auth/routes';
@@ -32,6 +33,7 @@ export function createApp({ db, jwtSecret, secureCookies, uploadsDir }: AppOptio
     res.json(body);
   });
   app.use('/auth', createAuthRouter({ db, accessTokens, requireAuth, secureCookies }));
+  app.use(createAnnotationsRouter({ db, requireAuth }));
   app.use('/books', createBooksRouter({ db, requireAuth, bookFiles: createBookFiles(uploadsDir) }));
   app.use('/settings', createSettingsRouter({ db, requireAuth }));
 
