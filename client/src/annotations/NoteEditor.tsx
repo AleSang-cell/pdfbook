@@ -1,0 +1,71 @@
+import { NOTE_MAX_LENGTH } from '@pdfbook/shared';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { Box } from '../pdf/selected-text';
+import type { Highlight } from './highlights';
+import { getNotePosition } from './note-position';
+import { useElementSize } from './useElementSize';
+
+interface NoteEditorProps {
+  highlight: Highlight;
+  first: Box;
+  last: Box;
+  view: Box;
+  pageRight: number;
+  onSave: (text: string) => void;
+}
+
+/** Se guarda sola al cerrarse, de cualquier forma que se cierre. */
+export function NoteEditor({ highlight, first, last, view, pageRight, onSave }: NoteEditorProps) {
+  const { ref, size } = useElementSize<HTMLDivElement>();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(highlight.note ?? '');
+
+  const save = useEffectEvent(() => onSave(text));
+  useEffect(() => () => save(), []);
+
+  // Si se cierra la pestaña mientras se escribe, avisa. Mientras tanto intenta guardarla.
+  const isUnsaved = text.trim() !== (highlight.note ?? '');
+  useEffect(() => {
+    if (!isUnsaved) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      save();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isUnsaved]);
+
+  // Mientras está oculta no puede recibir el foco.
+  const isPlaced = size !== null;
+  useEffect(() => {
+    const element = input.current;
+    if (!isPlaced || !element) return;
+    element.focus({ preventScroll: true });
+    element.setSelectionRange(element.value.length, element.value.length);
+  }, [isPlaced]);
+
+  return (
+    <div
+      ref={ref}
+      className="note-editor"
+      data-color={highlight.color}
+      style={
+        size
+          ? getNotePosition({ first, last, view, pageRight, ...size })
+          : { visibility: 'hidden' }
+      }
+    >
+      <textarea
+        ref={input}
+        aria-label="Nota"
+        placeholder="Escribí una nota…"
+        maxLength={NOTE_MAX_LENGTH}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      {text.length >= NOTE_MAX_LENGTH && (
+        <p role="status">Llegaste al máximo de {NOTE_MAX_LENGTH.toLocaleString('es-AR')} caracteres.</p>
+      )}
+    </div>
+  );
+}

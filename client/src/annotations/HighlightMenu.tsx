@@ -1,9 +1,11 @@
 import type { HighlightColor } from '@pdfbook/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '../components/Icon';
 import type { Box } from '../pdf/selected-text';
 import { COLOR_LABELS } from './highlights';
 import { getMenuPosition } from './menu-position';
+import { NoteIcon } from './NoteIcon';
+import { useElementSize } from './useElementSize';
 
 interface HighlightMenuProps {
   first: Box;
@@ -14,6 +16,7 @@ interface HighlightMenuProps {
   /** El del subrayado o, si es texto nuevo, el que usa el atajo. */
   currentColor: HighlightColor;
   onPickColor: (color: HighlightColor) => void;
+  onNote: () => void;
   /** Falla si el navegador no deja copiar. */
   onCopy: () => Promise<void>;
   /** Solo para un subrayado que ya existe. */
@@ -27,23 +30,12 @@ export function HighlightMenu({
   isNew,
   currentColor,
   onPickColor,
+  onNote,
   onCopy,
   onDelete,
 }: HighlightMenuProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  /** `null` hasta medirlo. */
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const { ref, size } = useElementSize<HTMLDivElement>();
   const [isCopied, setIsCopied] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() =>
-      setSize({ width: element.offsetWidth, height: element.offsetHeight }),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   const position = size && getMenuPosition({ first, last, view, ...size });
 
@@ -74,6 +66,10 @@ export function HighlightMenu({
         );
       })}
       <span className="menu-divider" />
+      <button className="menu-action" type="button" title="Nota (N)" onClick={onNote}>
+        <NoteIcon />
+        Nota
+      </button>
       <button
         className="menu-action"
         type="button"
