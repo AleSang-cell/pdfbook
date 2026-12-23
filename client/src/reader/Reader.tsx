@@ -1,5 +1,7 @@
 import type { Book, Settings } from '@pdfbook/shared';
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { getBookmarkedPages } from '../annotations/bookmarks';
+import { useAnnotations } from '../annotations/useAnnotations';
 import { fetchBookRange } from '../api/books';
 import { getErrorMessage } from '../api/client';
 import { saveSettings } from '../api/settings';
@@ -10,6 +12,7 @@ import { PageScroller, type PageScrollerHandle } from './PageScroller';
 import { ReaderBar } from './ReaderBar';
 import { ReaderError } from './ReaderError';
 import { SearchBox } from './SearchBox';
+import { getPlainKey, isFindShortcut, isTyping } from './shortcuts';
 import { useAutoHide } from './useAutoHide';
 import { useSaveProgress } from './useSaveProgress';
 import { useSearch } from './useSearch';
@@ -32,6 +35,14 @@ export function Reader({ book, initialSettings }: ReaderProps) {
   const [currentPage, setCurrentPage] = useState(book.progress?.lastPage ?? 1);
   const saveProgress = useSaveProgress(book.id);
   const [alert, setAlert] = useState<ReaderAlert | null>(null);
+  const {
+    annotations,
+    isLoaded: hasAnnotations,
+    error: annotationsError,
+    retry: retryAnnotations,
+    toggleBookmark,
+  } = useAnnotations(book.id);
+  const bookmarkedPages = useMemo(() => getBookmarkedPages(annotations), [annotations]);
   const [hasError, setHasError] = useState(false);
   const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
   const isOutlineOpen = openPanel === 'outline';
@@ -57,15 +68,19 @@ export function Reader({ book, initialSettings }: ReaderProps) {
   }
 
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
-    const isFind =
-      (event.ctrlKey || event.metaKey) &&
-      !event.shiftKey &&
-      !event.altKey &&
-      event.key.toLowerCase() === 'f';
-    if (!isFind || !document) return;
-    // El buscador del navegador solo vería las páginas que están en pantalla.
-    event.preventDefault();
-    openSearch();
+    if (!document) return;
+    if (isFindShortcut(event)) {
+      // El buscador del navegador solo vería las páginas que están en pantalla.
+      event.preventDefault();
+      openSearch();
+      return;
+    }
+    if (event.repeat || isTyping(event.target)) return;
+    if (getPlainKey(event) === 'b' && hasAnnotations) {
+      toggleBookmark(currentPage);
+      // La cinta puede no estar a la vista: el botón muestra cómo quedó.
+      show();
+    }
   });
   const hasDocument = document !== null;
   useEffect(() => {
@@ -124,6 +139,18 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     scroller.current?.focus();
   }
 
+  const visibleAlert = alert ?? annotationsError;
+
+  function handleAlertClick() {
+    if (alert) {
+      setAlert(null);
+      alert.retry();
+    } else {
+      // Si no hay nada para reintentar, solo cierra el aviso.
+      retryAnnotations();
+    }
+  }
+
   if (hasError) return <ReaderError message="El archivo no se puede leer. Puede estar dañado." />;
 
   return (
@@ -149,11 +176,14 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         isVisible={isVisible}
         isOutlineOpen={isOutlineOpen}
         isSearchOpen={isSearchOpen}
+        isBookmarked={bookmarkedPages.has(currentPage)}
+        canBookmark={hasAnnotations}
         isLoading={!document}
         onChangeSettings={changeSettings}
         onMouseUse={() => scroller.current?.focus()}
         onToggleOutline={() => (isOutlineOpen ? closePanel() : setOpenPanel('outline'))}
         onToggleSearch={() => (isSearchOpen ? closePanel() : openSearch())}
+        onToggleBookmark={() => toggleBookmark(currentPage)}
         onFocus={show}
       >
         <PageInput
@@ -208,6 +238,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
               zoom={settings.zoom}
               searchQuery={search.query}
               activeMatch={search.active}
+              bookmarkedPages={bookmarkedPages}
               initialProgress={book.progress}
               onCurrentPageChange={setCurrentPage}
               onProgress={saveProgress}
@@ -215,18 +246,15 @@ export function Reader({ book, initialSettings }: ReaderProps) {
             />
           )}
         </PdfDocument>
-        {alert && (
+        {visibleAlert && (
           <div className="reader-alert" role="alert">
-            <p>{alert.message}</p>
+            <p>{visibleAlert.message}</p>
             <button
               className="button"
               type="button"
-              onClick={() => {
-                setAlert(null);
-                alert.retry();
-              }}
+              onClick={handleAlertClick}
             >
-              Reintentar
+              {alert || annotationsError?.canRetry ? 'Reintentar' : 'Cerrar'}
             </button>
           </div>
         )}

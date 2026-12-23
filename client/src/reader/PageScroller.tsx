@@ -48,6 +48,7 @@ interface PageScrollerProps {
   /** Lo que se busca, o vacío. */
   searchQuery: string;
   activeMatch: Match | null;
+  bookmarkedPages: ReadonlySet<number>;
   /** Dónde empezar. Se usa la del primer render. */
   initialProgress: ReadingProgress | null;
   onCurrentPageChange: (page: number) => void;
@@ -71,6 +72,7 @@ export function PageScroller({
   zoom,
   searchQuery,
   activeMatch,
+  bookmarkedPages,
   initialProgress,
   onCurrentPageChange,
   onProgress,
@@ -285,6 +287,7 @@ export function PageScroller({
                   searchQuery={searchQuery}
                   activeMatch={activeMatch?.page === page ? activeMatch.index : null}
                 />
+                {bookmarkedPages.has(page) && <div className="bookmark-ribbon" />}
               </div>
             );
           })}

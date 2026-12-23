@@ -17,11 +17,15 @@ interface ReaderBarProps {
   isVisible: boolean;
   isOutlineOpen: boolean;
   isSearchOpen: boolean;
+  /** La página actual tiene un marcador. */
+  isBookmarked: boolean;
+  canBookmark: boolean;
   /** El libro todavía se está abriendo. */
   isLoading: boolean;
   onChangeSettings: (change: Partial<Settings>) => void;
   onToggleOutline: () => void;
   onToggleSearch: () => void;
+  onToggleBookmark: () => void;
   /** Se usó un botón con el mouse: el foco puede volver a la lectura. */
   onMouseUse: () => void;
   /** Con el teclado se puede llegar a la barra aunque esté oculta. */
@@ -37,10 +41,13 @@ export function ReaderBar({
   isVisible,
   isOutlineOpen,
   isSearchOpen,
+  isBookmarked,
+  canBookmark,
   isLoading,
   onChangeSettings,
   onToggleOutline,
   onToggleSearch,
+  onToggleBookmark,
   onMouseUse,
   onFocus,
   children,
@@ -124,6 +131,19 @@ export function ReaderBar({
           <Icon>
             <circle cx="8.8" cy="8.8" r="5.3" />
             <path d="m12.8 12.8 4.4 4.4" />
+          </Icon>
+        </button>
+        <button
+          className="icon-button"
+          type="button"
+          title={isBookmarked ? 'Quitar el marcador (B)' : 'Marcar la página (B)'}
+          aria-label="Marcador en esta página"
+          aria-pressed={isBookmarked}
+          disabled={isLoading || !canBookmark}
+          onClick={onToggleBookmark}
+        >
+          <Icon>
+            <path d="M6 3.5h8v13l-4-3.3-4 3.3z" />
           </Icon>
         </button>
       </div>
