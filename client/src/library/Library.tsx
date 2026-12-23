@@ -68,6 +68,7 @@ export function Library() {
 
       {state.books.length === 0 ? (
         <div className="library-message">
+          <div className="empty-shelf" aria-hidden="true" />
           <p>Subí tu primer libro</p>
           <p className="muted">Arrastrá un PDF hasta acá o usá el botón «Subir libro».</p>
         </div>
@@ -84,7 +85,12 @@ export function Library() {
         </ul>
       )}
 
-      {isDragging && <div className="drop-overlay">Soltá el PDF para subirlo</div>}
+      {isDragging && (
+        <div className="drop-overlay">
+          <div className="empty-shelf filled" aria-hidden="true" />
+          Soltá el PDF para subirlo
+        </div>
+      )}
 
       {dialog?.action === 'upload' && (
         <UploadDialog
