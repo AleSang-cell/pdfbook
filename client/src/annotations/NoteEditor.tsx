@@ -1,12 +1,12 @@
 import { NOTE_MAX_LENGTH } from '@pdfbook/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Box } from '../pdf/selected-text';
-import type { Highlight } from './highlights';
 import { getNotePosition } from './note-position';
+import type { Notable } from './notes';
 import { useElementSize } from './useElementSize';
 
 interface NoteEditorProps {
-  highlight: Highlight;
+  annotation: Notable;
   first: Box;
   last: Box;
   view: Box;
@@ -15,16 +15,16 @@ interface NoteEditorProps {
 }
 
 /** Se guarda sola al cerrarse, de cualquier forma que se cierre. */
-export function NoteEditor({ highlight, first, last, view, pageRight, onSave }: NoteEditorProps) {
+export function NoteEditor({ annotation, first, last, view, pageRight, onSave }: NoteEditorProps) {
   const { ref, size } = useElementSize<HTMLDivElement>();
   const input = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(highlight.note ?? '');
+  const [text, setText] = useState(annotation.note ?? '');
 
   const save = useEffectEvent(() => onSave(text));
   useEffect(() => () => save(), []);
 
   // Si se cierra la pestaña mientras se escribe, avisa. Mientras tanto intenta guardarla.
-  const isUnsaved = text.trim() !== (highlight.note ?? '');
+  const isUnsaved = text.trim() !== (annotation.note ?? '');
   useEffect(() => {
     if (!isUnsaved) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -48,7 +48,7 @@ export function NoteEditor({ highlight, first, last, view, pageRight, onSave }: 
     <div
       ref={ref}
       className="note-editor"
-      data-color={highlight.color}
+      data-color={annotation.type === 'highlight' ? annotation.color : undefined}
       style={
         size
           ? getNotePosition({ first, last, view, pageRight, ...size })
@@ -57,7 +57,7 @@ export function NoteEditor({ highlight, first, last, view, pageRight, onSave }: 
     >
       <textarea
         ref={input}
-        aria-label="Nota"
+        aria-label={annotation.type === 'highlight' ? 'Nota' : `Nota de la página ${annotation.page}`}
         placeholder="Escribí una nota…"
         maxLength={NOTE_MAX_LENGTH}
         value={text}

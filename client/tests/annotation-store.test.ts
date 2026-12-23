@@ -346,3 +346,19 @@ test('borrar un subrayado con una nota rechazada quita el aviso', async () => {
   expect(store.getSnapshot().error).toBeNull();
   expect(store.isAtRisk()).toBe(false);
 });
+
+test('una nota suelta borrada en otra pestaña se vuelve a crear con el texto nuevo', async () => {
+  const input = { id: 'n', type: 'page_note' as const, page: 3, note: 'Releer' };
+  const { api, store, settle } = createStore([{ ...input, createdAt: DATE, updatedAt: DATE }]);
+  await store.load();
+  api.update.mockRejectedValueOnce(rejection(404));
+
+  store.update('n', { note: 'Releer antes del parcial' });
+  await settle();
+
+  expect(api.create).toHaveBeenCalledExactlyOnceWith({
+    ...input,
+    note: 'Releer antes del parcial',
+  });
+  expect(store.getSnapshot().error).toBeNull();
+});

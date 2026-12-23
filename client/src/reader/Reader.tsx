@@ -5,6 +5,7 @@ import { HighlightLayer } from '../annotations/HighlightLayer';
 import { HighlightMenu } from '../annotations/HighlightMenu';
 import { MarginNotes } from '../annotations/MarginNotes';
 import { NoteEditor } from '../annotations/NoteEditor';
+import { getNoteAnchor, type Notable } from '../annotations/notes';
 import { UndoNotice } from '../annotations/UndoNotice';
 import { useAnnotations } from '../annotations/useAnnotations';
 import { useHighlighting } from '../annotations/useHighlighting';
@@ -35,6 +36,11 @@ interface ReaderProps {
   initialSettings: Settings;
 }
 
+function getDeletedMessage({ type, note }: Notable) {
+  if (type === 'page_note') return 'Borraste la nota.';
+  return note ? 'Borraste el subrayado y su nota.' : 'Borraste el subrayado.';
+}
+
 export function Reader({ book, initialSettings }: ReaderProps) {
   const [settings, setSettings] = useState(initialSettings);
   const latestSettings = useRef(initialSettings);
@@ -54,7 +60,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     saveNote,
     changeColor,
     remove: removeAnnotation,
-    restoreHighlight,
+    restore: restoreAnnotation,
   } = useAnnotations(book.id);
   const bookmarkedPages = useMemo(() => getBookmarkedPages(annotations), [annotations]);
   const content = useRef<HTMLElement>(null);
@@ -67,7 +73,8 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     onHighlight: addHighlight,
     onChangeColor: changeColor,
     onDelete: removeAnnotation,
-    onRestore: restoreHighlight,
+    onSaveNote: saveNote,
+    onRestore: restoreAnnotation,
   });
   const [hasError, setHasError] = useState(false);
   const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
@@ -104,8 +111,11 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     if (event.repeat || isTyping(event.target)) return;
     const key = getPlainKey(event);
     if (key === 'h') highlighting.highlight();
-    // Sin esto, la letra se escribiría en la nota.
-    if (key === 'n' && highlighting.startNote()) event.preventDefault();
+    if (key === 'n') {
+      // Sin esto, la letra se escribiría en la nota.
+      event.preventDefault();
+      highlighting.startNote(currentPage);
+    }
     if (key === 'b' && hasAnnotations) {
       toggleBookmark(currentPage);
       // La cinta puede no estar a la vista: el botón muestra cómo quedó.
@@ -211,16 +221,17 @@ export function Reader({ book, initialSettings }: ReaderProps) {
   function renderNoteEditor(view: PageView) {
     const { noted } = highlighting;
     if (!noted) return null;
-    const { id, page, rects } = noted;
+    const { id, page } = noted;
+    const { first, last } = getNoteAnchor(noted);
     return (
       <NoteEditor
         key={id}
-        highlight={noted}
-        first={getRectBox(view, page, rects[0]!)}
-        last={getRectBox(view, page, rects.at(-1)!)}
+        annotation={noted}
+        first={getRectBox(view, page, first)}
+        last={getRectBox(view, page, last)}
         view={getVisibleBox(view)}
         pageRight={getRectBox(view, page, { x: 0, y: 0, width: 100, height: 100 }).right}
-        onSave={(text) => saveNote(noted, text)}
+        onSave={(text) => highlighting.saveNote(noted, text)}
       />
     );
   }
@@ -243,7 +254,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
           else highlighting.recolor(id, color);
           scroller.current?.focus();
         }}
-        onNote={highlighting.startNote}
+        onNote={() => highlighting.startNote(currentPage)}
         onCopy={() => copyText(text)}
         onDelete={
           id === null
@@ -363,7 +374,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
                 <>
                   <MarginNotes
                     view={view}
-                    highlightsByPage={highlighting.highlightsByPage}
+                    annotations={annotations}
                     openId={highlighting.noted?.id ?? null}
                     onOpen={highlighting.openNote}
                   />
@@ -397,11 +408,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
             <UndoNotice
               // Si se borra otro, el tiempo empieza de nuevo.
               key={highlighting.deleted.id}
-              message={
-                highlighting.deleted.note
-                  ? 'Borraste el subrayado y su nota.'
-                  : 'Borraste el subrayado.'
-              }
+              message={getDeletedMessage(highlighting.deleted)}
               onUndo={() => {
                 highlighting.undoRemove();
                 scroller.current?.focus();

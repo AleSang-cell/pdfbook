@@ -2,7 +2,7 @@ import {
   createAnnotation,
   deleteAnnotation,
   fetchAnnotations,
-  updateHighlight,
+  updateAnnotation,
 } from '../api/annotations';
 import { createAnnotationStore, type AnnotationStore } from './annotation-store';
 
@@ -21,7 +21,7 @@ export function openAnnotations(bookId: string) {
     {
       load: () => fetchAnnotations(bookId),
       create: (input) => createAnnotation(bookId, input),
-      update: updateHighlight,
+      update: updateAnnotation,
       remove: deleteAnnotation,
     },
     (hasPending) => {

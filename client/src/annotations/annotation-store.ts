@@ -1,6 +1,6 @@
 import type { Annotation, CreateAnnotationInput, UpdateHighlightInput } from '@pdfbook/shared';
 import { ApiRequestError, getErrorMessage } from '../api/client';
-import { toHighlightInput } from './highlights';
+import { isNotable, toCreateInput } from './notes';
 
 const RETRY_DELAY = 10_000;
 
@@ -8,7 +8,7 @@ export interface AnnotationsApi {
   load: () => Promise<Annotation[]>;
   /** Devuelve la que quedó guardada, que puede tener otro `id` si ya había un marcador. */
   create: (input: CreateAnnotationInput) => Promise<Annotation>;
-  /** Solo para subrayados. */
+  /** El color y la nota de un subrayado, o el texto de una nota suelta. */
   update: (id: string, changes: UpdateHighlightInput) => Promise<Annotation>;
   remove: (id: string) => Promise<void>;
 }
@@ -149,9 +149,9 @@ export function createAnnotationStore(
       return;
     }
     const isMissing = reason instanceof ApiRequestError && reason.status === 404;
-    if (pending[0]!.type === 'update' && isMissing && current.type === 'highlight') {
+    if (pending[0]!.type === 'update' && isMissing && isNotable(current)) {
       // Se borró en otra pestaña: se vuelve a crear, con la nota.
-      const input = toHighlightInput(current);
+      const input = toCreateInput(current);
       pending = [{ type: 'create', annotation: current, input }, ...others];
       return;
     }
@@ -239,7 +239,7 @@ export function createAnnotationStore(
       change({ type: 'create', annotation, input });
       return annotation;
     },
-    /** Solo para subrayados. */
+    /** El color y la nota de un subrayado, o el texto de una nota suelta. */
     update: (id: string, changes: UpdateHighlightInput) => change({ type: 'update', id, changes }),
     remove: (id: string) => change({ type: 'delete', id }),
     /** Oculta el error y vuelve a intentar lo que haya quedado sin hacer. */

@@ -8,6 +8,7 @@ import {
   groupHighlightsByPage,
   type Highlight,
 } from './highlights';
+import { createPageNoteDraft, isNotable, type Notable } from './notes';
 import { FLOATING_SELECTOR, useTextSelection } from './useTextSelection';
 
 interface PagePlace {
@@ -54,7 +55,9 @@ interface UseHighlightingOptions {
   onHighlight: (part: PageSelection, color: HighlightColor) => Highlight;
   onChangeColor: (id: string, color: HighlightColor) => void;
   onDelete: (id: string) => void;
-  onRestore: (highlight: Highlight) => void;
+  /** Si se vació una nota suelta, la devuelve: se borró. */
+  onSaveNote: (annotation: Notable, text: string) => Notable | null;
+  onRestore: (annotation: Notable) => void;
 }
 
 export function useHighlighting({
@@ -66,15 +69,16 @@ export function useHighlighting({
   onHighlight,
   onChangeColor,
   onDelete,
+  onSaveNote,
   onRestore,
 }: UseHighlightingOptions) {
   const highlightsByPage = useMemo(() => groupHighlightsByPage(annotations), [annotations]);
   const selection = useTextSelection(root, isEnabled);
   const [activeId, setActiveId] = useState<string | null>(null);
-  /** El de la nota que se está escribiendo. */
-  const [noted, setNoted] = useState<Highlight | null>(null);
-  /** El último que se borró, mientras se puede deshacer. */
-  const [deleted, setDeleted] = useState<Highlight | null>(null);
+  /** La anotación cuya nota se está escribiendo. */
+  const [noted, setNoted] = useState<Notable | null>(null);
+  /** La última que se borró, mientras se puede deshacer. */
+  const [deleted, setDeleted] = useState<Notable | null>(null);
 
   // Cualquier clic afuera del menú o de la nota los cierra. Si es en un subrayado, después abre el
   // suyo.
@@ -93,8 +97,13 @@ export function useHighlighting({
   const findAt = ({ page, x, y }: PagePoint) =>
     findHighlightAt(highlightsByPage.get(page) ?? [], x, y);
 
-  function findHighlight(id: string | null) {
+  function findNotable(id: string) {
     const annotation = annotations.find((current) => current.id === id);
+    return isNotable(annotation) ? annotation : null;
+  }
+
+  function findHighlight(id: string | null) {
+    const annotation = id === null ? null : findNotable(id);
     return annotation?.type === 'highlight' ? annotation : null;
   }
 
@@ -130,22 +139,26 @@ export function useHighlighting({
       selection.clear();
       return true;
     },
-    /** Subraya lo seleccionado, si hace falta, y abre su nota. O la del subrayado del menú. */
-    startNote() {
+    /**
+     * Subraya lo seleccionado, si hace falta, y abre su nota. O la del subrayado del menú. Si no hay
+     * ninguno, empieza una nota suelta en la página.
+     */
+    startNote(page: number) {
       // Si abarca dos páginas, la nota va en el primero.
       const [first] = selection.parts.map((part) => findSame(part) ?? onHighlight(part, lastColor));
-      const highlight = first ?? findHighlight(activeId);
-      if (!highlight) return false;
-      setNoted(highlight);
+      setNoted(first ?? findHighlight(activeId) ?? createPageNoteDraft(page));
       setActiveId(null);
       selection.clear();
-      return true;
     },
-    /** El de la nota abierta. */
-    noted: noted && (findHighlight(noted.id) ?? noted),
-    openNote(highlight: Highlight) {
+    /** La de la nota abierta. */
+    noted: noted && (findNotable(noted.id) ?? noted),
+    openNote(annotation: Notable) {
       setActiveId(null);
-      setNoted(highlight);
+      setNoted(annotation);
+    },
+    saveNote(annotation: Notable, text: string) {
+      const removed = onSaveNote(annotation, text);
+      if (removed) setDeleted(removed);
     },
     /** La nota se guarda sola al cerrarse. */
     closeNote: () => setNoted(null),
