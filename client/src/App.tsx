@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { LibraryScreen } from './screens/LibraryScreen';
 import { LoginScreen } from './screens/LoginScreen';
@@ -5,6 +6,12 @@ import { RegisterScreen } from './screens/RegisterScreen';
 import { UnavailableScreen } from './screens/UnavailableScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { useSession } from './session/session-context';
+
+// Trae PDF.js, que pesa mucho: se descarga recién al abrir un libro.
+const ReaderScreen = lazy(async () => {
+  const { ReaderScreen } = await import('./screens/ReaderScreen');
+  return { default: ReaderScreen };
+});
 
 export function App() {
   const { state } = useSession();
@@ -18,6 +25,14 @@ export function App() {
       {state.status === 'authenticated' ? (
         <Routes>
           <Route path="/library" element={<LibraryScreen user={state.user} />} />
+          <Route
+            path="/books/:bookId"
+            element={
+              <Suspense fallback={<p className="loading">Abriendo el libro…</p>}>
+                <ReaderScreen />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/library" replace />} />
         </Routes>
       ) : (

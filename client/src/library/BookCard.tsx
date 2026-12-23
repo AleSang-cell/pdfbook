@@ -1,4 +1,5 @@
 import type { Book } from '@pdfbook/shared';
+import { Link } from 'react-router';
 import { BookCover } from './BookCover';
 
 interface BookCardProps {
@@ -18,6 +19,9 @@ export function BookCard({ book, onEdit, onDelete }: BookCardProps) {
         </p>
       )}
       <div className="book-actions">
+        <Link className="link-button strong" to={`/books/${book.id}`} aria-label={`Leer ${book.title}`}>
+          Leer
+        </Link>
         <button
           className="link-button"
           type="button"

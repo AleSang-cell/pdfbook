@@ -13,6 +13,9 @@
   --error-hover: #752216;
   --notice: #f3e2b3;
   --backdrop: rgb(51 39 29 / 55%);
+  --desk: #e9dfcb;
+  --desk-edge: #ded5c2;
+  --selected: #dccdae;
 
   --serif: 'Alegreya', Georgia, serif;
   --sans: 'Alegreya Sans', system-ui, sans-serif;
@@ -394,11 +397,14 @@ h1.brand {
 }
 
 .link-button {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.6rem;
   padding: 0;
   border: 0;
   font: inherit;
   font-weight: 500;
+  text-decoration: none;
   color: var(--accent);
   background: none;
   cursor: pointer;
@@ -411,6 +417,10 @@ h1.brand {
 .link-button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.link-button.strong {
+  font-weight: 700;
 }
 
 .link-button.danger {
@@ -521,4 +531,106 @@ h1.brand {
   border: 3px dashed var(--accent);
   border-radius: 8px;
   content: '';
+}
+
+.reader {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+  background: var(--desk);
+}
+
+.reader-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 52px;
+  padding: 0 1rem;
+  background: var(--background);
+}
+
+.reader-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.reader-heading h1 {
+  overflow: hidden;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  color: var(--text);
+}
+
+.icon-button:hover {
+  color: var(--text);
+  background: var(--selected);
+}
+
+.reader-content {
+  position: relative;
+  min-height: 0;
+}
+
+.reader-document {
+  height: 100%;
+}
+
+/* El navegador no compensa los cambios de alto de las páginas: lo hace PageScroller. */
+.page-scroller {
+  height: 100%;
+  overflow: hidden auto;
+  overflow-anchor: none;
+}
+
+/* Recibe el foco al abrir el libro: un marco alrededor de la lectura solo distrae. */
+.page-scroller:focus-visible {
+  outline: none;
+}
+
+.page-list {
+  position: relative;
+}
+
+.page-slot {
+  position: absolute;
+  left: 50%;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--desk-edge);
+  transform: translateX(-50%);
+}
+
+.page-error {
+  padding: 30% 2rem 0;
+  text-align: center;
+}
+
+.reader-alert {
+  position: absolute;
+  bottom: 1.2rem;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 0.7rem 0.8rem 0.7rem 1.1rem;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(51 39 29 / 30%);
+  transform: translateX(-50%);
 }
