@@ -10,6 +10,7 @@ import {
   MAX_COVER_SIZE,
   MAX_PDF_SIZE,
   sessionSchema,
+  tagSchema,
 } from '@pdfbook/shared';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -117,6 +118,28 @@ describe('POST /books', () => {
     });
 
     expect(book).toMatchObject({ title: 'Actas 1', author: null, hasText: false });
+  });
+
+  test('guarda las etiquetas elegidas, y no deja nada si alguna no es del usuario', async () => {
+    const createTag = async (user: { authorization: string }, name: string) => {
+      const response = await request(app)
+        .post('/tags')
+        .set('Authorization', user.authorization)
+        .send({ name });
+      return tagSchema.parse(response.body);
+    };
+    const own = await createTag(ana, 'Novela');
+    const foreign = await createTag(await createUser('beto@example.com'), 'Novela');
+
+    for (const tagIds of [JSON.stringify([own.id, foreign.id]), JSON.stringify([UNKNOWN_ID]), '{', '["x"]']) {
+      const response = await upload({ fields: { ...FIELDS, tagIds } }).expect(400);
+      expect(response.body).toHaveProperty('fields.tagIds');
+    }
+    expect(await db.select().from(books)).toEqual([]);
+    expect(await listFiles()).toEqual([]);
+
+    const book = await uploadBook({ fields: { ...FIELDS, tagIds: JSON.stringify([own.id]) } });
+    expect(book.tags).toEqual([own]);
   });
 
   test('responde 409 si el archivo ya está en la biblioteca', async () => {
