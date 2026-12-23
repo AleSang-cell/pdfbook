@@ -1,9 +1,28 @@
 import { bookListSchema, bookSchema, type BookDetails, type UpdateBookInput } from '@pdfbook/shared';
-import { api, ApiRequestError } from './client';
+import { api, ApiRequestError, CONNECTION_ERROR } from './client';
 
 export async function fetchBooks(signal?: AbortSignal) {
   const response = await api.request('/books', { signal });
   return bookListSchema.parse(await response.json());
+}
+
+export async function fetchBook(id: string, signal?: AbortSignal) {
+  const response = await api.request(`/books/${id}`, { signal });
+  return bookSchema.parse(await response.json());
+}
+
+/** Una parte del PDF: desde el byte `begin` hasta `end`, sin incluirlo. */
+export async function fetchBookRange(id: string, begin: number, end: number, signal?: AbortSignal) {
+  const response = await api.request(`/books/${id}/file`, {
+    headers: { Range: `bytes=${begin}-${end - 1}` },
+    signal,
+  });
+  const chunk = await response.arrayBuffer().catch(() => null);
+  // La conexión se cortó a mitad de camino, o no llegó la parte pedida.
+  if (response.status !== 206 || chunk?.byteLength !== end - begin) {
+    throw new ApiRequestError(0, CONNECTION_ERROR);
+  }
+  return chunk;
 }
 
 export async function fetchCover(id: string, signal?: AbortSignal) {

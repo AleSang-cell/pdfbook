@@ -7,7 +7,7 @@ import {
   type Session,
 } from '@pdfbook/shared';
 
-const CONNECTION_ERROR = 'No pudimos conectar con el servidor. Probá de nuevo.';
+export const CONNECTION_ERROR = 'No pudimos conectar con el servidor. Probá de nuevo.';
 
 export class ApiRequestError extends Error {
   constructor(
