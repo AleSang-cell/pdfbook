@@ -15,6 +15,13 @@
       "when": 1797995359191,
       "tag": "0001_create_books",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798039119416,
+      "tag": "0002_add_reading_progress",
+      "breakpoints": true
     }
   ]
 }

@@ -97,6 +97,7 @@ describe('POST /books', () => {
       hasText: true,
       fileSize: PDF.length,
       fileHash: createHash('sha256').update(PDF).digest('hex'),
+      progress: null,
     });
     expect(await listFiles()).toEqual([`${ana.id}/${book.id}.jpg`, `${ana.id}/${book.id}.pdf`]);
     expect(await readFile(join(uploadsDir, ana.id, `${book.id}.pdf`))).toEqual(PDF);
@@ -338,6 +339,57 @@ describe('GET /books/:id/cover', () => {
   });
 });
 
+describe('PUT /books/:id/progress', () => {
+  const putProgress = (id: string, body: object) =>
+    request(app).put(`/books/${id}/progress`).set('Authorization', ana.authorization).send(body);
+
+  async function getProgress(id: string) {
+    const response = await request(app)
+      .get(`/books/${id}`)
+      .set('Authorization', ana.authorization)
+      .expect(200);
+    return bookSchema.parse(response.body).progress;
+  }
+
+  test('guarda la posición y la fecha, y las reemplaza la próxima vez', async () => {
+    const book = await uploadBook();
+    const before = Date.now();
+
+    await putProgress(book.id, { lastPage: 23, lastPosition: 0.123456789 }).expect(204);
+
+    const progress = await getProgress(book.id);
+    expect(progress).toMatchObject({ lastPage: 23, lastPosition: 0.123456789 });
+    expect(Date.parse(progress!.lastReadAt)).toBeGreaterThanOrEqual(before);
+
+    await putProgress(book.id, { lastPage: 600, lastPosition: -0.4 }).expect(204);
+    expect(await getProgress(book.id)).toMatchObject({ lastPage: 600, lastPosition: -0.4 });
+  });
+
+  test('no cambia los otros libros', async () => {
+    const book = await uploadBook();
+    const other = await uploadBook({ pdf: OTHER_PDF });
+
+    await putProgress(book.id, { lastPage: 2, lastPosition: 0 }).expect(204);
+
+    expect(await getProgress(other.id)).toBeNull();
+  });
+
+  test.each([
+    ['página 0', { lastPage: 0, lastPosition: 0 }, 'lastPage'],
+    ['página con decimales', { lastPage: 1.5, lastPosition: 0 }, 'lastPage'],
+    ['página que el libro no tiene', { lastPage: 601, lastPosition: 0 }, 'lastPage'],
+    ['posición fuera de rango', { lastPage: 1, lastPosition: 1.1 }, 'lastPosition'],
+    ['posición faltante', { lastPage: 1 }, 'lastPosition'],
+  ])('rechaza una %s', async (_name, body, field) => {
+    const book = await uploadBook();
+
+    const response = await putProgress(book.id, body).expect(400);
+
+    expect(Object.keys(response.body.fields)).toEqual([field]);
+    expect(await getProgress(book.id)).toBeNull();
+  });
+});
+
 describe('PATCH /books/:id', () => {
   const patch = (id: string, body: object) =>
     request(app).patch(`/books/${id}`).set('Authorization', ana.authorization).send(body);
@@ -397,11 +449,12 @@ describe('DELETE /books/:id', () => {
 });
 
 describe('acceso', () => {
-  const endpoints: ['get' | 'patch' | 'delete', string][] = [
+  const endpoints: ['get' | 'patch' | 'put' | 'delete', string][] = [
     ['get', ''],
     ['patch', ''],
     ['delete', ''],
     ['get', '/cover'],
+    ['put', '/progress'],
   ];
 
   test.each(endpoints)('%s /books/:id%s responde 404 si no es del usuario', async (method, path) => {

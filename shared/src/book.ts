@@ -51,6 +51,20 @@ export const updateBookSchema = z
     error: 'No hay cambios para guardar',
   });
 
+/** Dónde quedó la lectura. No depende del zoom ni del tamaño de la ventana. */
+export const readingProgressSchema = z.object({
+  /** La página que ocupaba más espacio en pantalla. */
+  lastPage: z.int('La página no es válida').min(1, 'La página no es válida'),
+  /**
+   * Dónde estaba el borde superior de la pantalla, como fracción del alto de `lastPage`. Es negativa
+   * si la página empezaba más abajo, con el final de la anterior todavía a la vista.
+   */
+  lastPosition: z
+    .number('La posición no es válida')
+    .min(-1, 'La posición no es válida')
+    .max(1, 'La posición no es válida'),
+});
+
 export const bookSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -62,10 +76,13 @@ export const bookSchema = z.object({
   pageCount: z.number(),
   hasText: z.boolean(),
   createdAt: z.iso.datetime(),
+  /** `null` si todavía no se abrió. */
+  progress: readingProgressSchema.extend({ lastReadAt: z.iso.datetime() }).nullable(),
 });
 
 export const bookListSchema = z.array(bookSchema);
 
 export type BookDetails = z.infer<typeof bookDetailsSchema>;
 export type UpdateBookInput = z.input<typeof updateBookSchema>;
+export type ReadingProgress = z.infer<typeof readingProgressSchema>;
 export type Book = z.infer<typeof bookSchema>;

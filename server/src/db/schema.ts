@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   pgTable,
@@ -53,6 +54,10 @@ export const books = pgTable(
     pageCount: integer('page_count').notNull(),
     fileHash: text('file_hash').notNull(),
     hasText: boolean('has_text').notNull(),
+    // Los tres son nulos hasta que se abre el libro.
+    lastPage: integer('last_page'),
+    lastPosition: doublePrecision('last_position'),
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique('books_user_id_file_hash_unique').on(table.userId, table.fileHash)],
