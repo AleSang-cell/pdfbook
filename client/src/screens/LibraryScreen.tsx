@@ -1,5 +1,6 @@
 import type { User } from '@pdfbook/shared';
 import { useState } from 'react';
+import { Library } from '../library/Library';
 import { useSession } from '../session/session-context';
 
 export function LibraryScreen({ user }: { user: User }) {
@@ -41,7 +42,7 @@ export function LibraryScreen({ user }: { user: User }) {
       </header>
       <main className="library">
         <h1>Biblioteca</h1>
-        <p className="empty-library">Subí tu primer libro</p>
+        <Library />
       </main>
     </>
   );
