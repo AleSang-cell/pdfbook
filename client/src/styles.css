@@ -1022,6 +1022,12 @@ button.outline-title:hover,
   padding: 0 0.8rem;
 }
 
+/* Las notas sueltas no tienen color. */
+.margin-note:not([data-color]),
+.note-editor:not([data-color]) {
+  --color: var(--border);
+}
+
 /* Los tamaños de acá los usa `note-position.ts` para calcular cuánto texto entra. */
 .margin-note {
   position: absolute;
@@ -1057,6 +1063,10 @@ button.outline-title:hover,
   /* El color es claro en los tres temas. */
   color: #33271d;
   background: var(--color);
+}
+
+.margin-note.icon:not([data-color]) {
+  color: var(--background);
 }
 
 .margin-note.icon svg {

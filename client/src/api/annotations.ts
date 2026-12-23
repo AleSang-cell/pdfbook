@@ -26,7 +26,8 @@ export async function createAnnotation(bookId: string, input: CreateAnnotationIn
   return annotationSchema.parse(await response.json());
 }
 
-export async function updateHighlight(id: string, changes: UpdateHighlightInput) {
+/** El color y la nota de un subrayado, o el texto de una nota suelta. */
+export async function updateAnnotation(id: string, changes: UpdateHighlightInput) {
   const body = JSON.stringify(changes);
   const response = await api.request(`/annotations/${id}`, {
     method: 'PATCH',
