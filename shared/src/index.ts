@@ -1,3 +1,4 @@
+export * from './annotation';
 export * from './api-error';
 export * from './auth';
 export * from './book';

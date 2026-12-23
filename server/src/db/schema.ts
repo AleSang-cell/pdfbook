@@ -1,10 +1,12 @@
-import { THEMES, ZOOM_MODES } from '@pdfbook/shared';
+import { ANNOTATION_TYPES, HIGHLIGHT_COLORS, THEMES, ZOOM_MODES, type Rect } from '@pdfbook/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -71,4 +73,34 @@ export const books = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique('books_user_id_file_hash_unique').on(table.userId, table.fileHash)],
+);
+
+/** Los tres tipos comparten la tabla: cada uno usa sus columnas y deja las demás nulas. */
+export const annotations = pgTable(
+  'annotations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookId: uuid('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    page: integer('page').notNull(),
+    type: text('type', { enum: ANNOTATION_TYPES }).notNull(),
+    // Los tres son solo de los subrayados.
+    color: text('color', { enum: HIGHLIGHT_COLORS }),
+    text: text('text'),
+    rects: jsonb('rects').$type<Rect[]>(),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('annotations_book_id_page_index').on(table.bookId, table.page),
+    uniqueIndex('annotations_bookmark_unique')
+      .on(table.bookId, table.page)
+      .where(sql`${table.type} = 'bookmark'`),
+    check(
+      'annotations_required_fields_check',
+      sql`(${table.type} <> 'highlight' or (${table.color} is not null and ${table.text} is not null and ${table.rects} is not null)) and (${table.type} <> 'page_note' or ${table.note} is not null)`,
+    ),
+  ],
 );
