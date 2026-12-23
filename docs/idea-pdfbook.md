@@ -76,7 +76,7 @@ Casos borde:
 1. Cada libro en la biblioteca tiene dos acciones: **Leer** y **Notas**.
 2. "Notas" abre una vista sin el PDF (`/books/:id/notes`) con todas las anotaciones ordenadas por página y los textos enteros. Se ve siempre en claro: los temas son del lector.
 3. Filtros por color y por tipo, los mismos que en el panel del lector.
-4. Clic en una anotación abre el lector en ese lugar.
+4. Clic en una anotación abre el lector en ese lugar, con su menú (subrayado) o su nota (nota suelta), como desde el panel. Mirarla no cambia por dónde iba la lectura: la posición se guarda recién al moverse por el libro. La flecha del lector vuelve a Notas, con el mismo filtro y en la misma anotación.
 5. Se pueden editar o borrar notas desde ahí.
 
 ## Extras para después
