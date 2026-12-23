@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { fetchCover } from '../api/books';
 
-/** `<img>` no manda el access token: la portada se pide aparte y se muestra desde un blob. */
+/**
+ * Al tocarla abre el libro. `<img>` no manda el access token: la portada se pide aparte y se muestra
+ * desde un blob.
+ */
 export function BookCover({ bookId }: { bookId: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
@@ -29,11 +33,17 @@ export function BookCover({ bookId }: { bookId: string }) {
 
   return (
     <div className="book-shelf">
-      <div className={hasError ? 'book-cover missing' : 'book-cover'}>
-        {/* El título está al lado, así que la portada es decorativa. */}
-        {url && !hasError && <img src={url} alt="" onError={() => setHasError(true)} />}
+      {/* Repite el enlace «Leer» de la tarjeta: con el teclado o un lector de pantalla alcanza ese. */}
+      <Link
+        className={hasError ? 'book-cover missing' : 'book-cover'}
+        to={`/books/${bookId}`}
+        draggable={false}
+        tabIndex={-1}
+        aria-hidden="true"
+      >
+        {url && !hasError && <img src={url} alt="" draggable={false} onError={() => setHasError(true)} />}
         {hasError && <span className="muted">Sin portada</span>}
-      </div>
+      </Link>
     </div>
   );
 }

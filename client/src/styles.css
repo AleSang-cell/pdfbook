@@ -372,6 +372,7 @@ h1.brand {
   max-width: 100%;
   aspect-ratio: 2 / 3;
   margin: 0 auto;
+  text-decoration: none;
 }
 
 /* Se ve entera y apoyada en el estante, aunque la página sea apaisada. */
