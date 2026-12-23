@@ -1,6 +1,7 @@
-import type { ReadingProgress, ZoomMode } from '@pdfbook/shared';
+import type { ReadingProgress, Rect, ZoomMode } from '@pdfbook/shared';
 import type { PageTarget } from '../pdf/destination';
 import type { PageSize } from '../pdf/page-size';
+import type { Box } from '../pdf/selected-text';
 
 /** La barra va por encima de las páginas: al ocultarse no las mueve. */
 export const BAR_HEIGHT = 52;
@@ -71,6 +72,45 @@ export function createPageLayout({
     top += pageHeight + PAGE_GAP;
   }
   return { zoom: options.zoom, widths, tops, heights, totalHeight: top };
+}
+
+/** Un punto de una página, en porcentajes. */
+export interface PagePoint {
+  page: number;
+  x: number;
+  y: number;
+}
+
+/** Lo que se está viendo del scroll. */
+export interface PageView {
+  layout: PageLayout;
+  scrollTop: number;
+  width: number;
+  height: number;
+}
+
+/** Las páginas van centradas. */
+export function getPageLeft({ widths }: PageLayout, page: number, viewportWidth: number) {
+  return Math.max(0, Math.round((viewportWidth - widths[page - 1]!) / 2));
+}
+
+/** Pasa una posición de una página, en porcentajes, a píxeles dentro del scroll. */
+export function getRectBox({ layout, width }: PageView, page: number, rect: Rect): Box {
+  const pageWidth = layout.widths[page - 1]!;
+  const pageHeight = layout.heights[page - 1]!;
+  const left = getPageLeft(layout, page, width) + (rect.x / 100) * pageWidth;
+  const top = layout.tops[page - 1]! + (rect.y / 100) * pageHeight;
+  return {
+    left,
+    top,
+    right: left + (rect.width / 100) * pageWidth,
+    bottom: top + (rect.height / 100) * pageHeight,
+  };
+}
+
+/** La parte visible, sin lo que tapa la barra. */
+export function getVisibleBox({ scrollTop, width, height }: PageView): Box {
+  return { left: 0, top: scrollTop + BAR_HEIGHT, right: width, bottom: scrollTop + height };
 }
 
 /** La última página que empieza en `y` o antes, o la primera si no hay ninguna. */

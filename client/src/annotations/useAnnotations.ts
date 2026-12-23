@@ -1,4 +1,6 @@
+import type { HighlightColor } from '@pdfbook/shared';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { PageSelection } from '../pdf/read-selection';
 import { findBookmark } from './bookmarks';
 import { openAnnotations } from './open-annotations';
 
@@ -17,6 +19,13 @@ export function useAnnotations(bookId: string) {
     isLoaded,
     error,
     retry: store.retry,
+    /** Uno por página: las posiciones son relativas a cada una. */
+    addHighlights(parts: PageSelection[], color: HighlightColor) {
+      for (const { page, text, rects } of parts) {
+        store.create({ id: crypto.randomUUID(), type: 'highlight', page, color, text, rects });
+      }
+    },
+    remove: store.remove,
     toggleBookmark(page: number) {
       const bookmark = findBookmark(annotations, page);
       if (bookmark) store.remove(bookmark.id);
