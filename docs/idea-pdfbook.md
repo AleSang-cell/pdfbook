@@ -74,8 +74,8 @@ Casos borde:
 
 ### 5. Repasar las notas
 1. Cada libro en la biblioteca tiene dos acciones: **Leer** y **Notas**.
-2. "Notas" abre una vista sin el PDF con todas las anotaciones ordenadas por página.
-3. Filtros por color y por tipo.
+2. "Notas" abre una vista sin el PDF (`/books/:id/notes`) con todas las anotaciones ordenadas por página y los textos enteros. Se ve siempre en claro: los temas son del lector.
+3. Filtros por color y por tipo, los mismos que en el panel del lector.
 4. Clic en una anotación abre el lector en ese lugar.
 5. Se pueden editar o borrar notas desde ahí.
 
