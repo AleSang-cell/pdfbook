@@ -63,6 +63,7 @@ Casos borde:
 
 ### 4. Subrayar y anotar
 - **Subrayar:** seleccionar texto → menú flotante con los 5 colores, nota y copiar. Atajo `H` subraya con el último color usado.
+- **Selección en dos páginas:** crea un subrayado por página, independientes entre sí.
 - **Nota sobre texto:** seleccionar → "Nota" (o `N`); se subraya y se abre una cajita al lado. Se guarda sola al hacer clic afuera o con `Esc`. Queda un ícono en el margen.
 - **Nota suelta:** nota asociada a la página actual, sin texto seleccionado.
 - **Marcadores:** `B` marca o desmarca la página actual (cinta en la esquina).

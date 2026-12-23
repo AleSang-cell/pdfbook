@@ -563,6 +563,14 @@ h1.brand {
   /* Igual en los tres temas. */
   --ribbon: #97301f;
 
+  --important: #f0d264;
+  --definition: #b7cd8b;
+  --example: #a4c8da;
+  --doubt: #eaa28b;
+  --review: #c8b0da;
+  /* Oscurece el fondo y deja ver las letras. */
+  --highlight-blend: multiply;
+
   position: relative;
   height: 100vh;
   overflow: hidden;
@@ -597,7 +605,38 @@ h1.brand {
   --page-blend: screen;
   --page-filter: invert(1) hue-rotate(180deg) sepia(0.25) brightness(0.85);
 
+  /*
+   * Aclara el fondo y oscurece las letras, que en este tema son claras. Para que el fondo quede del
+   * color elegido, cada uno lleva sumado el de la página, un poco más oscuro si no alcanza.
+   */
+  --highlight-blend: difference;
+
   color-scheme: dark;
+}
+
+[data-color='important'] {
+  --color: var(--important);
+  --color-over-dark: rgb(255 221 116);
+}
+
+[data-color='definition'] {
+  --color: var(--definition);
+  --color-over-dark: rgb(224 239 166);
+}
+
+[data-color='example'] {
+  --color: var(--example);
+  --color-over-dark: rgb(205 234 245);
+}
+
+[data-color='doubt'] {
+  --color: var(--doubt);
+  --color-over-dark: rgb(255 182 154);
+}
+
+[data-color='review'] {
+  --color: var(--review);
+  --color-over-dark: rgb(241 210 245);
 }
 
 /* Tapa las páginas en vez de correrlas, y deja libre la barra de scroll del navegador. */
@@ -762,7 +801,9 @@ h1.brand {
 }
 
 /* La capa de texto va encima de la página dibujada: el color tiene que dejarla ver. */
+/* La línea los distingue también sobre un subrayado amarillo. */
 ::highlight(search-match) {
+  text-decoration: underline 1px rgb(150 95 0);
   background-color: rgb(240 190 40 / 40%);
 }
 
@@ -893,6 +934,92 @@ button.outline-title:hover,
 .page-slot .react-pdf__Page__canvas {
   filter: var(--page-filter);
   mix-blend-mode: var(--page-blend);
+}
+
+/* Queda entre la página dibujada y la capa de texto, que así recibe la selección y los clics. */
+.highlight-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  mix-blend-mode: var(--highlight-blend);
+  pointer-events: none;
+}
+
+.page-slot .textLayer {
+  z-index: 1;
+}
+
+.highlight {
+  position: absolute;
+  background: var(--color);
+}
+
+.reader[data-theme='dark'] .highlight {
+  background: var(--color-over-dark);
+}
+
+.page-slot[data-clickable] .textLayer,
+.page-slot[data-clickable] .textLayer :is(span, br) {
+  cursor: pointer;
+}
+
+.highlight-menu {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  padding: 0.3rem;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(51 39 29 / 30%);
+  user-select: none;
+}
+
+.highlight-menu button {
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+
+.highlight-menu button:hover,
+.highlight-menu .current {
+  background: var(--selected);
+}
+
+.color-option {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.55rem 0.35rem;
+}
+
+.highlight-menu .color-option {
+  font-size: 0.85rem;
+}
+
+.swatch {
+  width: 34px;
+  height: 16px;
+  border-radius: 4px 8px 4px 4px;
+  background: var(--color);
+}
+
+.menu-divider {
+  width: 1px;
+  margin: 0.6rem 0.4rem;
+  background: var(--border);
+}
+
+.menu-action {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.8rem;
 }
 
 /* Deja pasar los clics, por si abajo hay texto o un enlace. */

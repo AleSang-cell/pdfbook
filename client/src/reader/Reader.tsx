@@ -1,7 +1,10 @@
 import type { Book, Settings } from '@pdfbook/shared';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getBookmarkedPages } from '../annotations/bookmarks';
+import { HighlightLayer } from '../annotations/HighlightLayer';
+import { HighlightMenu } from '../annotations/HighlightMenu';
 import { useAnnotations } from '../annotations/useAnnotations';
+import { useHighlighting } from '../annotations/useHighlighting';
 import { fetchBookRange } from '../api/books';
 import { getErrorMessage } from '../api/client';
 import { saveSettings } from '../api/settings';
@@ -12,6 +15,7 @@ import { PageScroller, type PageScrollerHandle } from './PageScroller';
 import { ReaderBar } from './ReaderBar';
 import { ReaderError } from './ReaderError';
 import { SearchBox } from './SearchBox';
+import { getRectBox, getVisibleBox } from './page-layout';
 import { getPlainKey, isFindShortcut, isTyping } from './shortcuts';
 import { useAutoHide } from './useAutoHide';
 import { useSaveProgress } from './useSaveProgress';
@@ -41,8 +45,18 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     error: annotationsError,
     retry: retryAnnotations,
     toggleBookmark,
+    addHighlights,
+    remove: removeAnnotation,
   } = useAnnotations(book.id);
   const bookmarkedPages = useMemo(() => getBookmarkedPages(annotations), [annotations]);
+  const content = useRef<HTMLElement>(null);
+  const highlighting = useHighlighting({
+    root: content,
+    annotations,
+    isEnabled: document !== null && book.hasText,
+    onHighlight: addHighlights,
+    onDelete: removeAnnotation,
+  });
   const [hasError, setHasError] = useState(false);
   const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
   const isOutlineOpen = openPanel === 'outline';
@@ -76,7 +90,9 @@ export function Reader({ book, initialSettings }: ReaderProps) {
       return;
     }
     if (event.repeat || isTyping(event.target)) return;
-    if (getPlainKey(event) === 'b' && hasAnnotations) {
+    const key = getPlainKey(event);
+    if (key === 'h') highlighting.highlight();
+    if (key === 'b' && hasAnnotations) {
       toggleBookmark(currentPage);
       // La cinta puede no estar a la vista: el botón muestra cómo quedó.
       show();
@@ -134,6 +150,18 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     });
   }
 
+  async function copyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (error) {
+      setAlert({
+        message: 'No pudimos copiar el texto.',
+        retry: () => void copyText(text).catch(() => {}),
+      });
+      throw error;
+    }
+  }
+
   function closePanel() {
     setOpenPanel(null);
     scroller.current?.focus();
@@ -166,7 +194,13 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         if (hasMoved && buttons === 0) show();
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && openPanel) closePanel();
+        if (event.key !== 'Escape') return;
+        if (highlighting.target) {
+          highlighting.close();
+          scroller.current?.focus();
+        } else if (openPanel) {
+          closePanel();
+        }
       }}
     >
       <ReaderBar
@@ -214,7 +248,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
           onClose={closePanel}
         />
       )}
-      <main className="reader-content">
+      <main ref={content} className="reader-content">
         <PdfDocument
           className="reader-document"
           fileSize={book.fileSize}
@@ -238,7 +272,46 @@ export function Reader({ book, initialSettings }: ReaderProps) {
               zoom={settings.zoom}
               searchQuery={search.query}
               activeMatch={search.active}
-              bookmarkedPages={bookmarkedPages}
+              renderPageLayers={(page) => (
+                <>
+                  <HighlightLayer highlights={highlighting.highlightsByPage.get(page)} />
+                  {bookmarkedPages.has(page) && <div className="bookmark-ribbon" />}
+                </>
+              )}
+              renderOverlay={(view) => {
+                const { target } = highlighting;
+                if (!target) return null;
+                const { id, text, first, last } = target;
+                return (
+                  <HighlightMenu
+                    // Al pasar de un subrayado a otro, empieza de nuevo.
+                    key={id ?? 'selection'}
+                    first={getRectBox(view, first.page, first.rect)}
+                    last={getRectBox(view, last.page, last.rect)}
+                    view={getVisibleBox(view)}
+                    lastColor={highlighting.lastColor}
+                    onHighlight={
+                      id === null
+                        ? (color) => {
+                            highlighting.highlight(color);
+                            scroller.current?.focus();
+                          }
+                        : undefined
+                    }
+                    onCopy={() => copyText(text)}
+                    onDelete={
+                      id === null
+                        ? undefined
+                        : () => {
+                            highlighting.remove(id);
+                            scroller.current?.focus();
+                          }
+                    }
+                  />
+                );
+              }}
+              onPageClick={highlighting.openAt}
+              isClickable={highlighting.hasHighlightAt}
               initialProgress={book.progress}
               onCurrentPageChange={setCurrentPage}
               onProgress={saveProgress}

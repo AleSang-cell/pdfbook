@@ -8,6 +8,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent,
+  type ReactNode,
   type Ref,
 } from 'react';
 import type { PageTarget } from '../pdf/destination';
@@ -20,11 +22,14 @@ import {
   findCurrentPage,
   findPagesBetween,
   findTargetAt,
+  getPageLeft,
   getReadingProgress,
   getScrollTop,
   moveScroll,
   PAGE_GAP,
   type PageLayout,
+  type PagePoint,
+  type PageView,
 } from './page-layout';
 
 /** Lo que se busca queda debajo de la barra, no tapado por ella. */
@@ -40,6 +45,15 @@ export interface PageScrollerHandle {
 /** Un renglón más cerca que esto del borde se considera tapado. */
 const REVEAL_MARGIN = 80;
 
+function getPagePoint(page: number, event: MouseEvent): PagePoint {
+  const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+  return {
+    page,
+    x: ((event.clientX - left) / width) * 100,
+    y: ((event.clientY - top) / height) * 100,
+  };
+}
+
 interface PageScrollerProps {
   ref: Ref<PageScrollerHandle>;
   pageCount: number;
@@ -48,7 +62,14 @@ interface PageScrollerProps {
   /** Lo que se busca, o vacío. */
   searchQuery: string;
   activeMatch: Match | null;
-  bookmarkedPages: ReadonlySet<number>;
+  /** Lo que va dibujado sobre cada página. */
+  renderPageLayers: (page: number) => ReactNode;
+  /** Lo que se ubica según las páginas, pero puede sobresalir de ellas. */
+  renderOverlay: (view: PageView) => ReactNode;
+  /** Clic en una página, salvo en un enlace o al terminar de seleccionar. */
+  onPageClick: (point: PagePoint) => void;
+  /** Si un clic ahí hace algo: cambia el cursor. */
+  isClickable: (point: PagePoint) => boolean;
   /** Dónde empezar. Se usa la del primer render. */
   initialProgress: ReadingProgress | null;
   onCurrentPageChange: (page: number) => void;
@@ -72,7 +93,10 @@ export function PageScroller({
   zoom,
   searchQuery,
   activeMatch,
-  bookmarkedPages,
+  renderPageLayers,
+  renderOverlay,
+  onPageClick,
+  isClickable,
   initialProgress,
   onCurrentPageChange,
   onProgress,
@@ -272,12 +296,21 @@ export function PageScroller({
           ).map((page) => {
             const width = layout.widths[page - 1]!;
             const height = layout.heights[page - 1]!;
-            const left = Math.max(0, Math.round((viewport.width - width) / 2));
+            const left = getPageLeft(layout, page, viewport.width);
             return (
               <div
                 key={page}
                 className="page-slot"
                 style={{ top: layout.tops[page - 1], left, width, height }}
+                onClick={(event) => {
+                  const isLink = event.target instanceof Element && event.target.closest('a');
+                  if (isLink || !document.getSelection()?.isCollapsed) return;
+                  onPageClick(getPagePoint(page, event));
+                }}
+                onMouseMove={(event) => {
+                  const isOver = event.buttons === 0 && isClickable(getPagePoint(page, event));
+                  event.currentTarget.toggleAttribute('data-clickable', isOver);
+                }}
               >
                 <PdfPage
                   pageNumber={page}
@@ -287,10 +320,11 @@ export function PageScroller({
                   searchQuery={searchQuery}
                   activeMatch={activeMatch?.page === page ? activeMatch.index : null}
                 />
-                {bookmarkedPages.has(page) && <div className="bookmark-ribbon" />}
+                {renderPageLayers(page)}
               </div>
             );
           })}
+          {renderOverlay({ layout, ...viewport })}
         </div>
       )}
     </div>
