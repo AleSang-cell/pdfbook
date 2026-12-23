@@ -4,6 +4,8 @@ import express from 'express';
 import { createAccessTokens } from './auth/access-token';
 import { createRequireAuth } from './auth/require-auth';
 import { createAuthRouter } from './auth/routes';
+import { createBookFiles } from './books/files';
+import { createBooksRouter } from './books/routes';
 import type { Database } from './db/client';
 import { errorHandler, notFoundHandler } from './http-error';
 
@@ -11,9 +13,11 @@ interface AppOptions {
   db: Database;
   jwtSecret: string;
   secureCookies: boolean;
+  /** Carpeta donde se guardan los PDFs y las portadas. */
+  uploadsDir: string;
 }
 
-export function createApp({ db, jwtSecret, secureCookies }: AppOptions) {
+export function createApp({ db, jwtSecret, secureCookies, uploadsDir }: AppOptions) {
   const app = express();
   const accessTokens = createAccessTokens(jwtSecret);
   const requireAuth = createRequireAuth(accessTokens);
@@ -27,6 +31,7 @@ export function createApp({ db, jwtSecret, secureCookies }: AppOptions) {
     res.json(body);
   });
   app.use('/auth', createAuthRouter({ db, accessTokens, requireAuth, secureCookies }));
+  app.use('/books', createBooksRouter({ db, requireAuth, bookFiles: createBookFiles(uploadsDir) }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

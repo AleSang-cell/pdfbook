@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { createApp } from './app';
 import { createDatabase } from './db/client';
 import { parseEnv, type Env } from './env';
@@ -17,6 +18,7 @@ const app = createApp({
   db,
   jwtSecret: env.JWT_SECRET,
   secureCookies: env.NODE_ENV === 'production',
+  uploadsDir: resolve(import.meta.dirname, '../../uploads'),
 });
 
 const server = app.listen(env.PORT, '127.0.0.1', (error) => {

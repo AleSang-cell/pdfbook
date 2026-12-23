@@ -1,0 +1,67 @@
+import { z } from 'zod';
+
+const MB = 1024 * 1024;
+export const MAX_PDF_SIZE = 100 * MB;
+/** Una portada de 600 px de ancho pesa unos cientos de KB. */
+export const MAX_COVER_SIZE = 2 * MB;
+
+const TITLE_MAX_LENGTH = 300;
+const AUTHOR_MAX_LENGTH = 200;
+
+/** Los metadatos de un PDF pueden traer caracteres de control, y PostgreSQL no acepta el nulo. */
+function removeControlCharacters(value: string) {
+  return value.replace(/\p{Cc}+/gu, ' ');
+}
+
+const titleSchema = z
+  .string('Ingresá el título')
+  .overwrite(removeControlCharacters)
+  .trim()
+  .min(1, 'Ingresá el título')
+  .max(TITLE_MAX_LENGTH, `El título no puede tener más de ${TITLE_MAX_LENGTH} caracteres`);
+
+/** El autor es opcional: vacío equivale a `null`. */
+const authorSchema = z
+  .string('Ingresá un autor válido')
+  .overwrite(removeControlCharacters)
+  .trim()
+  .max(AUTHOR_MAX_LENGTH, `El autor no puede tener más de ${AUTHOR_MAX_LENGTH} caracteres`)
+  .transform((author) => author || null)
+  .nullable();
+
+/** Campos de texto de la subida. Viajan como `multipart/form-data`, así que llegan como strings. */
+export const createBookSchema = z.object({
+  title: titleSchema,
+  author: authorSchema.default(null),
+  pageCount: z
+    .string('Falta la cantidad de páginas')
+    .regex(/^[1-9]\d{0,5}$/, 'La cantidad de páginas no es válida')
+    .transform(Number),
+  hasText: z
+    .enum(['true', 'false'], 'Falta indicar si el PDF tiene texto')
+    .transform((value) => value === 'true'),
+});
+
+export const updateBookSchema = z
+  .object({ title: titleSchema.optional(), author: authorSchema.optional() })
+  .refine(({ title, author }) => title !== undefined || author !== undefined, {
+    error: 'No hay cambios para guardar',
+  });
+
+export const bookSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  author: z.string().nullable(),
+  /** En bytes. */
+  fileSize: z.number(),
+  /** SHA-256 del PDF en hexadecimal. Permite detectar duplicados antes de subir. */
+  fileHash: z.string(),
+  pageCount: z.number(),
+  hasText: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+
+export const bookListSchema = z.array(bookSchema);
+
+export type UpdateBookInput = z.input<typeof updateBookSchema>;
+export type Book = z.infer<typeof bookSchema>;
