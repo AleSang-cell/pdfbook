@@ -1,5 +1,6 @@
 import type { Annotation, CreateAnnotationInput, UpdateHighlightInput } from '@pdfbook/shared';
 import { ApiRequestError, getErrorMessage } from '../api/client';
+import { toHighlightInput } from './highlights';
 
 const RETRY_DELAY = 10_000;
 
@@ -23,7 +24,7 @@ type PendingChange =
 
 export interface AnnotationsError {
   message: string;
-  /** Es `false` si el servidor rechazó el cambio: volver a mandarlo daría lo mismo. */
+  /** Es `false` si el cambio se descartó porque el servidor lo rechazó. */
   canRetry: boolean;
 }
 
@@ -32,6 +33,15 @@ export interface AnnotationsSnapshot {
   annotations: readonly Annotation[];
   isLoaded: boolean;
   error: AnnotationsError | null;
+}
+
+const getChangedId = (change: PendingChange) =>
+  change.type === 'create' ? change.annotation.id : change.id;
+
+/** Trae texto que escribió la persona: no se puede descartar. */
+function hasNote(change: PendingChange) {
+  if (change.type === 'create') return change.input.type !== 'bookmark' && !!change.input.note;
+  return change.type === 'update' && !!change.changes.note;
 }
 
 function applyChange(
@@ -65,7 +75,8 @@ function isRejection(error: unknown) {
 
 /**
  * Las anotaciones de un libro. Los cambios se ven enseguida y se guardan de a uno, en orden. Si falla
- * la conexión, quedan en la cola y se reintentan.
+ * la conexión, quedan en la cola y se reintentan. Si el servidor rechaza uno, se descarta, salvo que
+ * se pierda el texto de una nota: ese queda apartado hasta que se reintente o se borre.
  */
 export function createAnnotationStore(
   api: AnnotationsApi,
@@ -75,6 +86,9 @@ export function createAnnotationStore(
   /** Lo que tiene el servidor, hasta donde se sabe. */
   let saved: readonly Annotation[] = [];
   let pending: readonly PendingChange[] = [];
+  /** Los apartados. No frenan a los demás. */
+  let rejected: readonly PendingChange[] = [];
+  let rejectedError: AnnotationsError | null = null;
   let isLoaded = false;
   /** Falló la última carga, aunque alguna anterior haya funcionado. */
   let needsReload = false;
@@ -86,8 +100,10 @@ export function createAnnotationStore(
   let snapshot: AnnotationsSnapshot = { annotations: [], isLoaded, error };
   const listeners = new Set<() => void>();
 
+  const hasUnsaved = () => pending.length > 0 || rejected.length > 0;
+
   function publish() {
-    snapshot = { annotations: pending.reduce(applyChange, saved), isLoaded, error };
+    snapshot = { annotations: [...rejected, ...pending].reduce(applyChange, saved), isLoaded, error };
     for (const listener of listeners) listener();
   }
 
@@ -118,6 +134,44 @@ export function createAnnotationStore(
     );
   }
 
+  /** Saca de la cola el primer cambio, que el servidor rechazó, sin perder el texto de una nota. */
+  function reject(reason: unknown) {
+    const id = getChangedId(pending[0]!);
+    const related = pending.filter((change) => getChangedId(change) === id);
+    const others = pending.filter((change) => getChangedId(change) !== id);
+    const current = snapshot.annotations.find((annotation) => annotation.id === id);
+    const message = getErrorMessage(reason);
+
+    if (!current || !related.some(hasNote)) {
+      // Vuelve a verse lo que tiene el servidor.
+      pending = pending.slice(1);
+      error = { message: `No guardamos el cambio. ${message}`, canRetry: false };
+      return;
+    }
+    const isMissing = reason instanceof ApiRequestError && reason.status === 404;
+    if (pending[0]!.type === 'update' && isMissing && current.type === 'highlight') {
+      // Se borró en otra pestaña: se vuelve a crear, con la nota.
+      const input = toHighlightInput(current);
+      pending = [{ type: 'create', annotation: current, input }, ...others];
+      return;
+    }
+    pending = others;
+    rejected = [...rejected, ...related];
+    rejectedError = { message: `No guardamos la nota. ${message}`, canRetry: true };
+    error = rejectedError;
+  }
+
+  /** Devuelve a la cola los apartados que cumplan la condición, antes que lo que falta mandar. */
+  function requeue(condition: (change: PendingChange) => boolean) {
+    // El primero ya se está mandando.
+    const sending = isSaving ? pending.slice(0, 1) : [];
+    pending = [...sending, ...rejected.filter(condition), ...pending.slice(sending.length)];
+    rejected = rejected.filter((change) => !condition(change));
+    if (rejected.length > 0 || !rejectedError) return;
+    if (error === rejectedError) error = null;
+    rejectedError = null;
+  }
+
   async function savePending() {
     clearTimeout(timer);
     if (isSaving) return;
@@ -126,28 +180,33 @@ export function createAnnotationStore(
     while ((change = pending[0])) {
       try {
         confirm(change, await send(change));
-        if (error?.canRetry && !needsReload) error = null;
+        if (error?.canRetry && !needsReload) error = rejectedError;
       } catch (reason) {
-        const canRetry = !isRejection(reason);
-        error = { message: `No guardamos el cambio. ${getErrorMessage(reason)}`, canRetry };
-        if (canRetry) {
+        if (!isRejection(reason)) {
+          error = { message: `No guardamos el cambio. ${getErrorMessage(reason)}`, canRetry: true };
           timer = setTimeout(() => void savePending(), RETRY_DELAY);
           break;
         }
-        // Se descarta: vuelve a verse lo que tiene el servidor.
-        pending = pending.slice(1);
+        reject(reason);
       }
       publish();
     }
     isSaving = false;
     publish();
-    if (pending.length === 0) onPendingChange(false);
+    if (!hasUnsaved()) onPendingChange(false);
   }
 
   function change(next: PendingChange) {
+    const hadUnsaved = hasUnsaved();
+    const id = getChangedId(next);
+    // Al borrarla, lo apartado ya no importa. Si no, va antes que el cambio nuevo.
+    if (next.type === 'delete') {
+      rejected = rejected.filter((change) => getChangedId(change) !== id);
+    }
+    requeue((change) => getChangedId(change) === id);
     const hadPending = pending.length > 0;
     pending = [...pending, next];
-    if (!hadPending) onPendingChange(true);
+    if (!hadUnsaved) onPendingChange(true);
     publish();
     // Después de un error se espera al reintento.
     if (!error?.canRetry || !hadPending) void savePending();
@@ -178,19 +237,22 @@ export function createAnnotationStore(
       const now = new Date().toISOString();
       const annotation = { ...input, createdAt: now, updatedAt: now } as Annotation;
       change({ type: 'create', annotation, input });
+      return annotation;
     },
     /** Solo para subrayados. */
     update: (id: string, changes: UpdateHighlightInput) => change({ type: 'update', id, changes }),
     remove: (id: string) => change({ type: 'delete', id }),
     /** Oculta el error y vuelve a intentar lo que haya quedado sin hacer. */
     retry() {
+      requeue(() => true);
       error = null;
       publish();
       if (needsReload) void load();
       if (pending.length > 0) void savePending();
     },
     /** Si se cierra la pestaña ahora, se pierde algún cambio. El primero ya se está mandando. */
-    isAtRisk: () => pending.length > 1 || (pending.length > 0 && !isSaving),
+    isAtRisk: () =>
+      rejected.length > 0 || pending.length > 1 || (pending.length > 0 && !isSaving),
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener);
