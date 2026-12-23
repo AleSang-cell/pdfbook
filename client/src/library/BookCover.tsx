@@ -28,10 +28,12 @@ export function BookCover({ bookId }: { bookId: string }) {
   }, [bookId]);
 
   return (
-    <div className="book-cover">
-      {/* El título está al lado, así que la portada es decorativa. */}
-      {url && !hasError && <img src={url} alt="" onError={() => setHasError(true)} />}
-      {hasError && <span className="muted">Sin portada</span>}
+    <div className="book-shelf">
+      <div className={hasError ? 'book-cover missing' : 'book-cover'}>
+        {/* El título está al lado, así que la portada es decorativa. */}
+        {url && !hasError && <img src={url} alt="" onError={() => setHasError(true)} />}
+        {hasError && <span className="muted">Sin portada</span>}
+      </div>
     </div>
   );
 }

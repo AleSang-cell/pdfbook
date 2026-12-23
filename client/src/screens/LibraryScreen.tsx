@@ -31,7 +31,7 @@ export function LibraryScreen({ user }: { user: User }) {
           )}
           <span className="muted">{user.name}</span>
           <button
-            className="button"
+            className="link-button plain"
             type="button"
             disabled={isLeaving}
             onClick={() => void handleLogout()}
