@@ -1,3 +1,4 @@
+import { THEMES, ZOOM_MODES } from '@pdfbook/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -37,6 +38,15 @@ export const refreshTokens = pgTable(
   },
   (table) => [index('refresh_tokens_user_id_index').on(table.userId)],
 );
+
+/** Uno por usuario, desde que cambia algo. Hasta entonces valen los ajustes por defecto. */
+export const userSettings = pgTable('user_settings', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  theme: text('theme', { enum: THEMES }).notNull(),
+  zoom: text('zoom', { enum: ZOOM_MODES }).notNull(),
+});
 
 export const books = pgTable(
   'books',
