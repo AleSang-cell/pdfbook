@@ -41,6 +41,8 @@ La definición completa está en [`docs/idea-pdfbook.md`](docs/idea-pdfbook.md).
 
 La app queda en <http://localhost:5173>. Vite redirige `/api/*` a Express y le saca el prefijo: `/api/health` llega al servidor como `/health`.
 
+Después de traer cambios, corré `npm install` y `npm run db:migrate` por si hay dependencias o migraciones nuevas.
+
 ## Comandos
 
 | Comando | Qué hace |
@@ -57,6 +59,10 @@ La app queda en <http://localhost:5173>. Vite redirige `/api/*` a Express y le s
 - Los tests aplican solos las migraciones en `pdfbook_test` y vacían sus tablas. Si `TEST_DATABASE_URL` y `DATABASE_URL` usan el mismo nombre de base, no arrancan.
 - `docker compose stop` detiene PostgreSQL y conserva los datos.
 - `POSTGRES_USER` y `POSTGRES_PASSWORD` se aplican solo al crear la base por primera vez. Si los cambiás después en el `.env`, PostgreSQL sigue usando los anteriores.
+
+## Archivos subidos
+
+Los PDFs y las portadas se guardan en `uploads/`, que se crea sola al levantar el servidor y no se commitea. La base guarda solo las rutas: si borrás la carpeta, los libros siguen en la biblioteca pero sin sus archivos.
 
 ## Estructura
 

@@ -1,6 +1,6 @@
 import type { FieldErrors, ValidationResult } from '@pdfbook/shared';
 import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
-import { ApiRequestError } from '../api/client';
+import { ApiRequestError, getErrorMessage } from '../api/client';
 
 export interface Field {
   name: string;
@@ -15,11 +15,20 @@ interface FormProps<T> {
   fields: Field[];
   validate: (input: unknown) => ValidationResult<T>;
   onSubmit: (values: T) => Promise<void>;
+  /** Contenido entre los campos y los botones. */
+  children?: ReactNode;
   /** Botones que van antes del de enviar. */
   actions?: ReactNode;
 }
 
-export function Form<T>({ submitLabel, fields, validate, onSubmit, actions }: FormProps<T>) {
+export function Form<T>({
+  submitLabel,
+  fields,
+  validate,
+  onSubmit,
+  children,
+  actions,
+}: FormProps<T>) {
   const formId = useId();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -43,13 +52,8 @@ export function Form<T>({ submitLabel, fields, validate, onSubmit, actions }: Fo
     try {
       await onSubmit(result.data);
     } catch (error) {
-      if (error instanceof ApiRequestError) {
-        setFormError(error.message);
-        setFieldErrors(error.fields);
-      } else {
-        console.error(error);
-        setFormError('Ocurrió un error inesperado. Probá de nuevo.');
-      }
+      setFormError(getErrorMessage(error));
+      if (error instanceof ApiRequestError) setFieldErrors(error.fields);
     } finally {
       setIsSubmitting(false);
     }
@@ -70,6 +74,7 @@ export function Form<T>({ submitLabel, fields, validate, onSubmit, actions }: Fo
               autoComplete={autoComplete}
               defaultValue={defaultValue}
               autoFocus={index === 0}
+              readOnly={isSubmitting}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${id}-error` : undefined}
             />
@@ -81,6 +86,7 @@ export function Form<T>({ submitLabel, fields, validate, onSubmit, actions }: Fo
           </div>
         );
       })}
+      {children}
       {formError && (
         <p className="error" role="alert">
           {formError}

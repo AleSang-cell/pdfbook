@@ -28,11 +28,50 @@ async function send(path: string, init?: RequestInit) {
   }
 }
 
+interface UploadOptions {
+  signal?: AbortSignal;
+  /** Recibe la parte ya enviada, de 0 a 1. */
+  onProgress?: (progress: number) => void;
+}
+
+/** `fetch` no informa el avance de una subida: esta es la única petición con XMLHttpRequest. */
+function sendUpload(
+  path: string,
+  body: FormData,
+  accessToken: string | null,
+  { signal, onProgress }: UploadOptions,
+) {
+  return new Promise<Response>((resolve, reject) => {
+    signal?.throwIfAborted();
+
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    signal?.addEventListener('abort', abort);
+
+    xhr.upload.onprogress = ({ loaded, total }) => onProgress?.(total > 0 ? loaded / total : 0);
+    xhr.onload = () => resolve(new Response(xhr.responseText || null, { status: xhr.status }));
+    xhr.onerror = () => reject(new ApiRequestError(0, CONNECTION_ERROR));
+    xhr.onabort = () => reject(signal?.reason ?? new ApiRequestError(0, CONNECTION_ERROR));
+    xhr.onloadend = () => signal?.removeEventListener('abort', abort);
+
+    xhr.open('POST', `/api${path}`);
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    xhr.send(body);
+  });
+}
+
 async function toError(response: Response) {
   const body = apiErrorSchema.safeParse(await response.json().catch(() => null));
   return body.success
     ? new ApiRequestError(response.status, body.data.message, body.data.fields)
     : new ApiRequestError(response.status, CONNECTION_ERROR);
+}
+
+/** Mensaje para mostrar. Los errores que no son de la API son inesperados: van a la consola. */
+export function getErrorMessage(error: unknown) {
+  if (error instanceof ApiRequestError) return error.message;
+  console.error(error);
+  return 'Ocurrió un error inesperado. Probá de nuevo.';
 }
 
 export function createApiClient() {
@@ -80,6 +119,25 @@ export function createApiClient() {
     return send(path, { ...init, headers });
   }
 
+  /** Ante un 401, renueva el token y reintenta una sola vez. */
+  async function withRenewal(sendRequest: () => Promise<Response>) {
+    const sentToken = accessToken;
+    let response = await sendRequest();
+
+    if (response.status === 401) {
+      // Si otra petición ya renovó el token, alcanza con reintentar.
+      const alreadyRefreshed = accessToken !== null && accessToken !== sentToken;
+      if (!alreadyRefreshed && !(await refresh())) {
+        handleSessionExpired();
+        throw await toError(response);
+      }
+      response = await sendRequest();
+    }
+
+    if (!response.ok) throw await toError(response);
+    return response;
+  }
+
   return {
     refresh,
     register: (input: RegisterInput) => startSession('/auth/register', input),
@@ -93,24 +151,12 @@ export function createApiClient() {
       accessToken = null;
     },
 
-    /** Petición autenticada. Ante un 401, renueva el token y reintenta una sola vez. */
-    async request(path: string, init?: RequestInit) {
-      const sentToken = accessToken;
-      let response = await sendWithToken(path, init);
+    /** Petición autenticada. */
+    request: (path: string, init?: RequestInit) => withRenewal(() => sendWithToken(path, init)),
 
-      if (response.status === 401) {
-        // Si otra petición ya renovó el token, alcanza con reintentar.
-        const alreadyRefreshed = accessToken !== null && accessToken !== sentToken;
-        if (!alreadyRefreshed && !(await refresh())) {
-          handleSessionExpired();
-          throw await toError(response);
-        }
-        response = await sendWithToken(path, init);
-      }
-
-      if (!response.ok) throw await toError(response);
-      return response;
-    },
+    /** Subida autenticada con aviso del avance. Si se cancela, falla con `signal.reason`. */
+    upload: (path: string, body: FormData, options: UploadOptions = {}) =>
+      withRenewal(() => sendUpload(path, body, accessToken, options)),
 
     onSessionExpired(handler: () => void) {
       handleSessionExpired = handler;
