@@ -6,7 +6,7 @@ La especificación completa (flujos, modelo de datos, endpoints) está en `docs/
 
 ## Estado
 
-Etapa actual: **2**. Actualizá esta línea al cerrar cada etapa.
+Etapa actual: **3**. Actualizá esta línea al cerrar cada etapa.
 
 1. Monorepo, base de datos y autenticación
 2. Subir libros, mostrar la biblioteca, corregir título y autor, y borrar
@@ -54,7 +54,7 @@ Desde la raíz. Mantené esta lista al día:
 - `uploads/` y `.env` no se commitean.
 
 **Lector y anotaciones**
-- react-pdf se usa solo dentro del componente propio de renderizado, para poder cambiar de motor.
+- react-pdf se usa solo dentro del componente propio de renderizado, para poder cambiar de motor. La única excepción es `client/src/pdf/analyze-pdf.ts`, que analiza el archivo antes de subirlo con el PDF.js que trae react-pdf.
 - Las páginas se virtualizan: solo se renderizan las visibles.
 - Las posiciones de los subrayados (`rects`) se guardan en porcentajes relativos a la página, nunca en píxeles.
 - Un subrayado con nota es un `highlight` con `note`, no un tipo aparte.
