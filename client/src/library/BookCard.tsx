@@ -40,6 +40,13 @@ export function BookCard({ book, onEdit, onDelete }: BookCardProps) {
         <Link className="link-button strong" to={`/books/${book.id}`} aria-label={`Leer ${book.title}`}>
           Leer
         </Link>
+        <Link
+          className="link-button"
+          to={`/books/${book.id}/notes`}
+          aria-label={`Notas de ${book.title}`}
+        >
+          Notas
+        </Link>
         <button
           className="link-button"
           type="button"

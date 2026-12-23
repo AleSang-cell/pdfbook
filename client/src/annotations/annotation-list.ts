@@ -1,4 +1,5 @@
 import type { Annotation, HighlightColor } from '@pdfbook/shared';
+import { COLOR_LABELS } from './highlights';
 
 export type TypeFilter = 'all' | 'highlights' | 'notes' | 'bookmarks';
 
@@ -48,4 +49,28 @@ export function listAnnotations(annotations: readonly Annotation[], filter: Anno
       const placeB = getPlace(b);
       return a.page - b.page || placeA.y - placeB.y || placeA.x - placeB.x;
     });
+}
+
+/** La lista ya ordenada, separada por página. */
+export function groupByPage(list: readonly Annotation[]) {
+  const pages = new Map<number, Annotation[]>();
+  for (const annotation of list) {
+    const current = pages.get(annotation.page);
+    if (current) current.push(annotation);
+    else pages.set(annotation.page, [annotation]);
+  }
+  return [...pages];
+}
+
+export function getAnnotationLabel(annotation: Annotation) {
+  if (annotation.type === 'bookmark') return 'Marcador';
+  if (annotation.type === 'page_note') return 'Nota de la página';
+  return COLOR_LABELS.find(([color]) => color === annotation.color)![1];
+}
+
+/** Lo que se muestra cuando la lista queda vacía. */
+export function getEmptyMessage(annotations: readonly Annotation[]) {
+  return annotations.length === 0
+    ? 'Todavía no hay anotaciones en este libro.'
+    : 'No hay anotaciones con ese filtro.';
 }

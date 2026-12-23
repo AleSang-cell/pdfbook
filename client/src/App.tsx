@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { LibraryScreen } from './screens/LibraryScreen';
 import { LoginScreen } from './screens/LoginScreen';
+import { NotesScreen } from './screens/NotesScreen';
 import { RegisterScreen } from './screens/RegisterScreen';
 import { UnavailableScreen } from './screens/UnavailableScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
@@ -33,6 +34,7 @@ export function App() {
               </Suspense>
             }
           />
+          <Route path="/books/:bookId/notes" element={<NotesScreen />} />
           <Route path="*" element={<Navigate to="/library" replace />} />
         </Routes>
       ) : (
