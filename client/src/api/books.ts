@@ -59,10 +59,11 @@ interface NewBook extends BookDetails {
   cover: Blob;
   pageCount: number;
   hasText: boolean;
+  tagIds: string[];
 }
 
 export async function uploadBook(
-  { title, author, pdf, cover, pageCount, hasText }: NewBook,
+  { title, author, pdf, cover, pageCount, hasText, tagIds }: NewBook,
   options: { signal: AbortSignal; onProgress: (progress: number) => void },
 ) {
   const body = new FormData();
@@ -70,6 +71,7 @@ export async function uploadBook(
   if (author) body.set('author', author);
   body.set('pageCount', String(pageCount));
   body.set('hasText', String(hasText));
+  body.set('tagIds', JSON.stringify(tagIds));
   // Sin el nombre original, y con el tipo correcto aunque el sistema no lo haya reconocido.
   body.set('pdf', new Blob([pdf], { type: 'application/pdf' }), 'book.pdf');
   body.set('cover', cover, 'cover.jpg');

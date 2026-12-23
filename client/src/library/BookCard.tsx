@@ -12,6 +12,7 @@ interface BookCardProps {
 
 export function BookCard({ book, onEdit, onDelete }: BookCardProps) {
   const percent = getProgressPercent(book);
+  const tagNames = book.tags.map(({ name }) => name).join(' · ');
 
   return (
     <li className="book-card">
@@ -20,6 +21,11 @@ export function BookCard({ book, onEdit, onDelete }: BookCardProps) {
       {book.author && (
         <p className="book-author muted" title={book.author}>
           {book.author}
+        </p>
+      )}
+      {tagNames && (
+        <p className="book-tags muted" title={tagNames}>
+          {tagNames}
         </p>
       )}
       {percent !== null && (
