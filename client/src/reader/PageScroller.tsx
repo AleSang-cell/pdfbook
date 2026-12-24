@@ -72,13 +72,8 @@ interface PageScrollerProps {
   isClickable: (point: PagePoint) => boolean;
   /** Dónde empezar. Se usa la del primer render. */
   initialProgress: ReadingProgress | null;
-  /**
-   * Si está, se empieza ahí. Es una visita: hasta que la persona se mueva no se informa la posición,
-   * para no perder por dónde iba la lectura.
-   */
-  initialVisit: PageTarget | null;
   onCurrentPageChange: (page: number) => void;
-  /** Se llama al abrir, salvo en una visita, y en cada movimiento. */
+  /** Se llama al abrir y en cada movimiento. */
   onProgress: (progress: ReadingProgress) => void;
   /** Lo que ocupa la barra de scroll del navegador, que depende del sistema. */
   onScrollbarWidth: (width: number) => void;
@@ -87,12 +82,6 @@ interface PageScrollerProps {
 /** Lo anterior también se ve, si no es el principio de la página. */
 function getRevealMargin({ offset }: PageTarget, viewportHeight: number) {
   return offset > 0 ? Math.round(viewportHeight / 3) : TARGET_MARGIN;
-}
-
-interface Destination {
-  progress: ReadingProgress;
-  margin: number;
-  isVisit?: boolean;
 }
 
 interface Viewport {
@@ -114,7 +103,6 @@ export function PageScroller({
   onPageClick,
   isClickable,
   initialProgress,
-  initialVisit,
   onCurrentPageChange,
   onProgress,
   onScrollbarWidth,
@@ -147,9 +135,7 @@ export function PageScroller({
    * El lugar a retomar o al que se saltó, hasta que se scrollea. Las páginas de alrededor pueden
    * cambiar de tamaño al cargarse: mientras tanto se vuelve siempre a ese lugar.
    */
-  const destination = useRef<Destination>(
-    initialProgress && { progress: initialProgress, margin: 0 },
-  );
+  const destination = useRef(initialProgress && { progress: initialProgress, margin: 0 });
   /** El último scroll que puso el lector, para distinguirlo del de la persona. */
   const ownScrollTop = useRef(0);
 
@@ -174,15 +160,7 @@ export function PageScroller({
       knownSizes,
       estimatedSize: firstPageSize,
     });
-    if (initialVisit) {
-      destination.current = {
-        progress: { lastPage: initialVisit.page, lastPosition: initialVisit.offset },
-        margin: getRevealMargin(initialVisit, height),
-        isVisit: true,
-      };
-    }
-    const start = destination.current;
-    const scrollTop = start ? getScrollTop(firstLayout, start.progress, height, start.margin) : 0;
+    const scrollTop = initialProgress ? getScrollTop(firstLayout, initialProgress, height) : 0;
     setViewport({ scrollTop, width, height });
   });
 
@@ -253,8 +231,6 @@ export function PageScroller({
       destination.current = {
         progress: { lastPage: page, lastPosition: offset },
         margin: TARGET_MARGIN,
-        // Cambiar el zoom no es ponerse a leer ahí.
-        isVisit: destination.current?.isVisit,
       };
     }
     if (destination.current) {
@@ -284,7 +260,6 @@ export function PageScroller({
   }, [currentPage]);
 
   const notifyProgress = useEffectEvent((pages: PageLayout, { scrollTop, height }: Viewport) => {
-    if (destination.current?.isVisit) return;
     // Al retomar se informa la posición guardada tal cual, para que no se corra al redondear.
     const resumed = destination.current?.margin === 0 ? destination.current.progress : null;
     onProgress(resumed ?? getReadingProgress(pages, scrollTop, height));

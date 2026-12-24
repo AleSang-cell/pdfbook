@@ -3,8 +3,8 @@ import { expect, test } from 'vitest';
 import {
   filterByColor,
   filterByType,
+  getAnnotationTarget,
   getEmptyMessage,
-  groupByPage,
   listAnnotations,
   NO_FILTER,
   type AnnotationFilter,
@@ -47,18 +47,11 @@ test('elegir el mismo color lo quita, y no se combina con los marcadores', () =>
   expect(filterByColor(bookmarks, 'review')).toEqual({ type: 'all', color: 'review' });
 });
 
-test('la que se está editando no desaparece aunque ya no cumpla el filtro', () => {
-  const filter = { ...NO_FILTER, color: 'doubt' as const };
-  const ids = listAnnotations(annotations, filter, 'arriba').map(({ id }) => id);
-  expect(ids).toEqual(['primera', 'arriba', 'abajo']);
-});
-
-test('se separa por página, sin perder el orden', () => {
-  const pages = groupByPage(listAnnotations(annotations, NO_FILTER));
-  expect(pages.map(([page, list]) => [page, list.map(({ id }) => id)])).toEqual([
-    [1, ['primera']],
-    [2, ['marcador', 'suelta', 'arriba', 'abajo']],
-  ]);
+test('un subrayado se busca a su altura, y lo demás al principio de la página', () => {
+  const rects = [{ x: 10, y: 25, width: 30, height: 2 }, { x: 10, y: 28, width: 5, height: 2 }];
+  const target = getAnnotationTarget({ type: 'highlight', page: 3, rects } as Annotation);
+  expect(target).toEqual({ page: 3, offset: 0.25 });
+  expect(getAnnotationTarget({ type: 'bookmark', page: 2 } as Annotation)).toEqual({ page: 2, offset: 0 });
 });
 
 test('distingue un libro sin anotaciones de un filtro sin resultados', () => {

@@ -74,15 +74,6 @@ Casos borde:
 - **Panel lateral:** se abre con `A` o con el botón de la barra, y **empuja la página hacia un costado**. Lista todas las anotaciones por página; clic para saltar. Filtros por tipo (subrayado / nota / marcador) y por color: "Notas" incluye las sueltas y los subrayados con nota, y elegir un color muestra solo subrayados. Tiene un botón para agregar una nota a la página actual.
 - Cada subrayado se guarda con: página, texto seleccionado y posición relativa a la página (en porcentajes), para que se vea igual con cualquier zoom.
 
-### 5. Repasar las notas
-1. Cada libro en la biblioteca tiene dos acciones: **Leer** y **Notas**.
-2. "Notas" abre una vista sin el PDF (`/books/:id/notes`) con todas las anotaciones ordenadas por página y los textos enteros. Se ve siempre en claro: los temas son del lector.
-3. Filtros por color y por tipo, los mismos que en el panel del lector.
-4. Clic en una anotación abre el lector en ese lugar, con su menú (subrayado) o su nota (nota suelta), como desde el panel. Mirarla no cambia por dónde iba la lectura: la posición se guarda recién al moverse por el libro. La flecha del lector vuelve a Notas, con el mismo filtro y en la misma anotación.
-5. Se pueden editar o borrar desde ahí los subrayados y las notas sueltas; los marcadores, no:
-   - **Editar** abre la nota en su lugar de la lista, con las mismas teclas que en el lector, y con los colores si es un subrayado. A uno sin nota se le puede agregar. Cambiar el color no cambia el que usa `H`.
-   - **Borrar** es inmediato, con "Deshacer". En un subrayado borra también su nota; para sacar solo la nota, se vacía.
-
 ## Extras para después
 - Exportar las notas de un libro a Markdown
 - Buscar entre todas las notas de todos los libros
@@ -189,6 +180,6 @@ Regla en todos: el servidor verifica que el recurso pertenezca al usuario del to
 2. Subir libros, mostrar la biblioteca, corregir título y autor, y borrar
 3. El lector (scroll continuo, retomar, temas)
 4. Subrayados y notas
-5. Vista de Notas y etiquetas
+5. Etiquetas (también hubo una vista de Notas fuera del lector, que se sacó porque repetía su panel de anotaciones)
 
-Las acciones "Leer" y "Notas" de cada libro aparecen recién cuando funcionan (etapas 3 y 5).
+La acción "Leer" de cada libro aparece recién cuando funciona (etapa 3).

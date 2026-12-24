@@ -1,6 +1,5 @@
 import type { Book } from '@pdfbook/shared';
 import { Link } from 'react-router';
-import { getNotesPath } from '../notes/notes-place';
 import { BookCover } from './BookCover';
 import { getProgressPercent } from './progress-percent';
 
@@ -46,13 +45,6 @@ export function BookCard({ book, onEdit, onDelete }: BookCardProps) {
       <div className="book-actions">
         <Link className="link-button strong" to={`/books/${book.id}`} aria-label={`Leer ${book.title}`}>
           Leer
-        </Link>
-        <Link
-          className="link-button"
-          to={getNotesPath(book.id)}
-          aria-label={`Notas de ${book.title}`}
-        >
-          Notas
         </Link>
         <button
           className="link-button"
