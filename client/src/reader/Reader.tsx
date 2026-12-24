@@ -7,6 +7,7 @@ import { HighlightLayer } from '../annotations/HighlightLayer';
 import { HighlightMenu } from '../annotations/HighlightMenu';
 import { MarginNotes } from '../annotations/MarginNotes';
 import { NoteEditor } from '../annotations/NoteEditor';
+import { SelectionLayer } from '../annotations/SelectionLayer';
 import { getDeletedMessage, getNoteAnchor } from '../annotations/notes';
 import { UndoNotice } from '../annotations/UndoNotice';
 import { useAnnotations } from '../annotations/useAnnotations';
@@ -402,6 +403,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
               renderPageLayers={(page) => (
                 <>
                   <HighlightLayer highlights={highlighting.highlightsByPage.get(page)} />
+                  <SelectionLayer />
                   {bookmarkedPages.has(page) && <div className="bookmark-ribbon" />}
                 </>
               )}

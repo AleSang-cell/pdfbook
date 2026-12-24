@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { cleanSelectedText, mergeLineBoxes, toPageRects } from '../src/pdf/selected-text';
+import { cleanSelectedText, groupLines, toPageRects } from '../src/pdf/selected-text';
 
 const box = (left: number, top: number, right: number, bottom: number) => ({
   left,
@@ -17,26 +17,26 @@ test('une los renglones y las palabras cortadas, y conserva mayúsculas y tildes
 
 test('junta los fragmentos de un renglón y separa los renglones', () => {
   expect(
-    mergeLineBoxes([
+    groupLines([
       box(10, 100, 50, 112),
       box(53, 100, 90, 112),
       // Una llamada al pie, más chica y más arriba.
       box(90, 98, 94, 105),
       box(10, 114, 60, 126),
     ]),
-  ).toEqual([box(10, 98, 94, 112), box(10, 114, 60, 126)]);
+  ).toMatchObject([box(10, 98, 94, 112), box(10, 114, 60, 126)]);
 });
 
 test('acepta los rectángulos del navegador, que tienen sus campos en el prototipo', () => {
   const line = box(10, 100, 50, 112);
 
-  expect(mergeLineBoxes([Object.create(line) as typeof line])).toEqual([line]);
+  expect(groupLines([Object.create(line) as typeof line])).toMatchObject([line]);
 });
 
 test('no une columnas que están a la misma altura', () => {
   const columns = [box(10, 100, 200, 112), box(230, 100, 400, 112)];
 
-  expect(mergeLineBoxes(columns)).toEqual(columns);
+  expect(groupLines(columns)).toMatchObject(columns);
 });
 
 test('pasa a porcentajes de la página, recorta lo que sobresale y descarta lo de afuera', () => {

@@ -1247,8 +1247,28 @@ button.outline-title:hover,
   pointer-events: none;
 }
 
+/* Los renglones se pueden pisar: la transparencia va en la capa entera, para que no se note. */
+.selection-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.selection-layer > div {
+  position: absolute;
+  background: rgb(0 0 255);
+  background: AccentColor;
+}
+
 .page-slot .textLayer {
   z-index: 1;
+}
+
+/* La dibuja `SelectionLayer`. */
+.page-slot .textLayer ::selection {
+  background: transparent;
 }
 
 .highlight {
