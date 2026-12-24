@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { LibraryScreen } from './screens/LibraryScreen';
 import { LoginScreen } from './screens/LoginScreen';
@@ -16,6 +16,8 @@ const ReaderScreen = lazy(async () => {
 
 export function App() {
   const { state } = useSession();
+  /** La etiqueta elegida en la biblioteca. Está acá para conservarla al ir al lector y volver. */
+  const [tagId, setTagId] = useState<string | null>(null);
 
   // Las rutas se montan recién cuando se sabe si hay sesión.
   if (state.status === 'loading') return <p className="loading">Cargando…</p>;
@@ -25,7 +27,12 @@ export function App() {
     <BrowserRouter>
       {state.status === 'authenticated' ? (
         <Routes>
-          <Route path="/library" element={<LibraryScreen user={state.user} />} />
+          <Route
+            path="/library"
+            element={
+              <LibraryScreen user={state.user} tagId={tagId} onTagChange={setTagId} />
+            }
+          />
           <Route
             path="/books/:bookId"
             element={

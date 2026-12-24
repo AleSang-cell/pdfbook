@@ -3,7 +3,13 @@ import { useState } from 'react';
 import { Library } from '../library/Library';
 import { useSession } from '../session/session-context';
 
-export function LibraryScreen({ user }: { user: User }) {
+interface LibraryScreenProps {
+  user: User;
+  tagId: string | null;
+  onTagChange: (tagId: string | null) => void;
+}
+
+export function LibraryScreen({ user, tagId, onTagChange }: LibraryScreenProps) {
   const { logout } = useSession();
   const [isLeaving, setIsLeaving] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -41,7 +47,7 @@ export function LibraryScreen({ user }: { user: User }) {
         </div>
       </header>
       <main className="library">
-        <Library />
+        <Library tagId={tagId} onTagChange={onTagChange} />
       </main>
     </>
   );

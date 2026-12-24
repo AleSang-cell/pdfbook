@@ -52,7 +52,9 @@ Casos borde:
 - **PDF dañado o con contraseña:** se rechaza con un mensaje claro.
 
 ### 3. Abrir un libro y leer
-1. Biblioteca con tarjetas: portada, título, autor, etiquetas, barra de progreso (desde la etapa 3). Los libros más nuevos van primero.
+1. Biblioteca con tarjetas: portada, título, autor, etiquetas, barra de progreso (desde la etapa 3). Los libros más nuevos van primero. Arriba se puede filtrar por etiqueta, de a una y solo entre las que tiene algún libro.
+   - El filtro se aplica en el navegador, que ya tiene todos los libros. Se conserva al ir al lector y volver, y se pierde al recargar. Si se sube un libro sin esa etiqueta, se quita.
+   - "Administrar etiquetas" las muestra todas y permite borrarlas. Si alguna está en uso, pide confirmación y dice en cuántos libros. Los libros no se borran. Las etiquetas no se renombran.
 2. Al abrir un libro, retoma en la página donde se dejó.
 3. Pantalla de lectura: PDF centrado en una columna, barra superior mínima (título, página actual / total, botones). La barra se oculta sola tras unos segundos sin mover el mouse.
 4. **Scroll continuo**, como un documento. La "página actual" es la que ocupa más espacio en pantalla.

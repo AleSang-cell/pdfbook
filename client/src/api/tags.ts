@@ -1,5 +1,5 @@
 import { tagListSchema, tagSchema } from '@pdfbook/shared';
-import { api } from './client';
+import { api, ApiRequestError } from './client';
 
 export async function fetchTags(signal?: AbortSignal) {
   const response = await api.request('/tags', { signal });
@@ -20,4 +20,13 @@ async function createTag(name: string) {
 export async function saveTags(names: string[]) {
   const tags = await Promise.all(names.map(createTag));
   return tags.map(({ id }) => id);
+}
+
+export async function deleteTag(id: string) {
+  try {
+    await api.request(`/tags/${id}`, { method: 'DELETE' });
+  } catch (error) {
+    // Ya no existe, por ejemplo porque se borró desde otra pestaña: es lo que se buscaba.
+    if (!(error instanceof ApiRequestError && error.status === 404)) throw error;
+  }
 }

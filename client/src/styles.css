@@ -359,6 +359,71 @@ h1.brand {
   line-height: 1;
 }
 
+.tag-filter {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin: 1.4rem 0 -0.8rem;
+}
+
+.tag-filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem;
+  min-width: 0;
+  /* Alinea el primer texto con el título. */
+  margin-left: -0.55rem;
+}
+
+.tag-filter-options .filter-option {
+  max-width: 100%;
+}
+
+.tag-filter-options span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-filter .link-button {
+  flex: none;
+  margin-left: auto;
+}
+
+.managed-tags {
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.managed-tags li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.2rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.managed-tags .confirming {
+  display: block;
+  padding: 0.8rem 0;
+}
+
+.managed-tag-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* El contorno no se puede salir de la lista, que lo recortaría. */
+.managed-tags button:focus-visible {
+  outline-offset: -2px;
+}
+
 .library-message {
   display: grid;
   justify-items: center;

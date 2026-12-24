@@ -1,6 +1,7 @@
-import type { Book, UpdateBookInput } from '@pdfbook/shared';
+import type { Book, Tag, UpdateBookInput } from '@pdfbook/shared';
 import { useEffect, useState } from 'react';
 import { deleteBook, fetchBooks, updateBook } from '../api/books';
+import { deleteTag, fetchTags } from '../api/tags';
 import { getErrorMessage } from '../api/client';
 
 type BooksState =
@@ -8,9 +9,11 @@ type BooksState =
   | { status: 'error'; message: string }
   | { status: 'ready'; books: Book[] };
 
-export function useBooks() {
+/** `isIdle` es `false` mientras se edita algo: al terminar, vuelve a pedir las etiquetas. */
+export function useBooks(isIdle: boolean) {
   const [state, setState] = useState<BooksState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [tags, setTags] = useState<Tag[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -26,6 +29,21 @@ export function useBooks() {
     return () => controller.abort();
   }, [attempt]);
 
+  // Los libros ya traen las suyas: esto suma las que no tiene ninguno.
+  useEffect(() => {
+    if (!isIdle) return;
+    const controller = new AbortController();
+    fetchTags(controller.signal).then(
+      (loaded) => {
+        if (!controller.signal.aborted) setTags(loaded);
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) console.error(error);
+      },
+    );
+    return () => controller.abort();
+  }, [isIdle, attempt]);
+
   function changeBooks(change: (books: Book[]) => Book[]) {
     setState((current) =>
       current.status === 'ready' ? { ...current, books: change(current.books) } : current,
@@ -34,6 +52,7 @@ export function useBooks() {
 
   return {
     state,
+    tags,
     retry() {
       setState({ status: 'loading' });
       setAttempt((current) => current + 1);
@@ -54,6 +73,13 @@ export function useBooks() {
     async remove(id: string) {
       await deleteBook(id);
       changeBooks((books) => books.filter((book) => book.id !== id));
+    },
+    /** Los libros que la tenían quedan sin ella. */
+    async removeTag(id: string) {
+      await deleteTag(id);
+      const withoutTag = (list: Tag[]) => list.filter((tag) => tag.id !== id);
+      setTags(withoutTag);
+      changeBooks((books) => books.map((book) => ({ ...book, tags: withoutTag(book.tags) })));
     },
   };
 }
