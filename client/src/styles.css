@@ -1099,7 +1099,10 @@ button.outline-title:hover,
 }
 
 .annotations-panel .annotation-filters {
+  display: grid;
   flex: none;
+  /* Si no, el fondo de lo elegido en una fila se pega con el de la otra. */
+  gap: 0.4rem;
   margin-bottom: 0.6rem;
 }
 
@@ -1516,6 +1519,7 @@ button.outline-title:hover,
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  gap: 0.4rem;
   margin: 1.1rem -0.55rem 0;
   padding: 0.5rem 0;
   background: var(--background);
