@@ -1,5 +1,5 @@
 import type { Rect } from '@pdfbook/shared';
-import { cleanSelectedText, mergeLineBoxes, toPageRects, type Box } from './selected-text';
+import { cleanSelectedText, groupLines, toPageRects, type Box } from './selected-text';
 
 /** Lo seleccionado en una página. */
 export interface PageSelection {
@@ -45,7 +45,7 @@ function readLayer(layer: Element, ranges: Range[]) {
   return { text: cleanSelectedText(text), boxes };
 }
 
-/** Lo que se seleccionó del texto del libro, separado por página. */
+/** Lo que se seleccionó del texto del libro, separado por página. `root` puede ser una sola. */
 export function readSelection(root: Element): PageSelection[] {
   const selection = document.getSelection();
   if (!selection || selection.isCollapsed) return [];
@@ -58,7 +58,7 @@ export function readSelection(root: Element): PageSelection[] {
     const layer = element.querySelector('.textLayer');
     if (!layer || !ranges.some((range) => range.intersectsNode(layer))) return [];
     const { text, boxes } = readLayer(layer, ranges);
-    const rects = toPageRects(mergeLineBoxes(boxes), element.getBoundingClientRect());
+    const rects = toPageRects(groupLines(boxes), element.getBoundingClientRect());
     if (text === '' || rects.length === 0) return [];
     return [{ page: Number(element.dataset.pageNumber), text, rects }];
   });

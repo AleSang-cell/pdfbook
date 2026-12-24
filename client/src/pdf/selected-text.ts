@@ -16,15 +16,21 @@ export interface Box {
   bottom: number;
 }
 
+/** Un renglón, con los fragmentos que lo forman. */
+export interface Line<T extends Box> extends Box {
+  parts: T[];
+}
+
 /**
  * Un renglón del PDF puede venir partido en muchos fragmentos: los une. Dos fragmentos a la misma
  * altura pero separados son de columnas distintas.
  */
-export function mergeLineBoxes(boxes: Box[]) {
-  const lines: Box[] = [];
+export function groupLines<T extends Box>(boxes: T[]) {
+  const lines: Line<T>[] = [];
   for (const box of boxes) {
     const line = lines.at(-1);
     if (line && isSameLine(line, box)) {
+      line.parts.push(box);
       line.left = Math.min(line.left, box.left);
       line.top = Math.min(line.top, box.top);
       line.right = Math.max(line.right, box.right);
@@ -32,7 +38,7 @@ export function mergeLineBoxes(boxes: Box[]) {
     } else {
       // Un `DOMRect` no se puede copiar con `...`: sus campos son del prototipo.
       const { left, top, right, bottom } = box;
-      lines.push({ left, top, right, bottom });
+      lines.push({ left, top, right, bottom, parts: [box] });
     }
   }
   return lines;

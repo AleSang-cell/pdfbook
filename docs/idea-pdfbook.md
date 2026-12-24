@@ -65,6 +65,7 @@ Casos borde:
 
 ### 4. Subrayar y anotar
 - **Subrayar:** seleccionar texto → menú flotante con los 5 colores, nota y copiar. Atajo `H` subraya con el último color usado.
+- **Selección:** la dibuja la app, pareja en cada renglón. Donde no hay texto (márgenes, entre párrafos) sigue al mouse hasta el texto más cercano, y también se puede empezar desde ahí.
 - **Selección en dos páginas:** crea un subrayado por página, independientes entre sí.
 - **Nota sobre texto:** seleccionar → "Nota" (o `N`); se subraya y se abre una cajita al lado. Se guarda con `Enter` (`Shift + Enter` hace otro renglón), y también sola al hacer clic afuera o con `Esc`. El texto queda en el margen, cortado a unas 4 líneas; si no hay lugar o se amontonan, queda un ícono. Un clic en cualquiera de los dos abre la nota. Si la selección abarca dos páginas, la nota va en el primer subrayado.
 - **Nota suelta:** nota asociada a la página actual, con `N` sin texto seleccionado. También en libros sin texto. Queda en el margen, arriba de la página. Vacía no se guarda, y vaciar una que ya existe la borra, con "Deshacer".
