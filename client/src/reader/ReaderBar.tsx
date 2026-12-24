@@ -10,18 +10,9 @@ const THEME_LABELS: [Theme, string][] = [
   ['dark', 'Oscuro'],
 ];
 
-/** Adónde lleva la flecha. */
-export interface BackLink {
-  to: string;
-  label: string;
-  /** El de la navegación. */
-  state?: unknown;
-}
-
 interface ReaderBarProps {
   ref: Ref<HTMLElement>;
   title: string;
-  back: BackLink;
   settings: Settings;
   isVisible: boolean;
   isOutlineOpen: boolean;
@@ -48,7 +39,6 @@ interface ReaderBarProps {
 export function ReaderBar({
   ref,
   title,
-  back,
   settings,
   isVisible,
   isOutlineOpen,
@@ -77,7 +67,7 @@ export function ReaderBar({
       onFocus={onFocus}
     >
       <div className="reader-heading">
-        <Link className="icon-button" to={back.to} state={back.state} aria-label={back.label}>
+        <Link className="icon-button" to="/library" aria-label="Volver a la biblioteca">
           <Icon>
             <path d="m12.5 4-6 6 6 6" />
           </Icon>

@@ -12,7 +12,7 @@ Etapas 1 a 5 terminadas.
 2. Subir libros, mostrar la biblioteca, corregir título y autor, y borrar
 3. Lector (scroll continuo, retomar, temas)
 4. Subrayados y notas
-5. Vista de Notas y etiquetas
+5. Etiquetas (la vista de Notas se sacó: las anotaciones se ven solo en el lector)
 
 Lo nuevo se acuerda antes de empezar.
 

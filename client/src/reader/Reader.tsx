@@ -1,6 +1,6 @@
 import type { Annotation, Book, HighlightColor, Settings } from '@pdfbook/shared';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { NO_FILTER } from '../annotations/annotation-list';
+import { getAnnotationTarget, NO_FILTER } from '../annotations/annotation-list';
 import { AnnotationsPanel } from '../annotations/AnnotationsPanel';
 import { getBookmarkedPages } from '../annotations/bookmarks';
 import { HighlightLayer } from '../annotations/HighlightLayer';
@@ -14,12 +14,11 @@ import { useHighlighting } from '../annotations/useHighlighting';
 import { fetchBookRange } from '../api/books';
 import { getErrorMessage } from '../api/client';
 import { saveLastColor, saveSettings } from '../api/settings';
-import { getAnnotationTarget } from '../notes/notes-place';
 import { PdfDocument, type OpenDocument } from '../pdf/PdfDocument';
 import { OutlinePanel } from './OutlinePanel';
 import { PageInput } from './PageInput';
 import { PageScroller, type PageScrollerHandle } from './PageScroller';
-import { ReaderBar, type BackLink } from './ReaderBar';
+import { ReaderBar } from './ReaderBar';
 import { ReaderError } from './ReaderError';
 import { SearchBox } from './SearchBox';
 import { getRectBox, getVisibleBox, type PageView } from './page-layout';
@@ -37,19 +36,9 @@ interface ReaderProps {
   book: Book;
   /** Se usan los del primer render. */
   initialSettings: Settings;
-  /** La que hay que mostrar al abrir. Si ya no existe, se retoma la lectura. */
-  annotationId: string | null;
-  onAnnotationOpened: () => void;
-  back: BackLink;
 }
 
-export function Reader({
-  book,
-  initialSettings,
-  annotationId,
-  onAnnotationOpened,
-  back,
-}: ReaderProps) {
+export function Reader({ book, initialSettings }: ReaderProps) {
   const [settings, setSettings] = useState(initialSettings);
   const latestSettings = useRef(initialSettings);
   /** El que tiene el servidor o se está guardando. `null` si falló. */
@@ -84,18 +73,6 @@ export function Reader({
     onSaveNote: saveNote,
     onRestore: restoreAnnotation,
   });
-  // Para saber dónde empezar hacen falta las anotaciones. Si no se pueden cargar, se retoma la lectura.
-  const isReady =
-    document !== null && (annotationId === null || hasAnnotations || annotationsError !== null);
-  const visited = annotations.find(({ id }) => id === annotationId);
-  const openVisited = useEffectEvent(() => {
-    if (annotationId === null) return;
-    if (visited && visited.type !== 'bookmark') highlighting.open(visited);
-    onAnnotationOpened();
-  });
-  useEffect(() => {
-    if (isReady) openVisited();
-  }, [isReady]);
   const [hasError, setHasError] = useState(false);
   const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
   const isOutlineOpen = openPanel === 'outline';
@@ -344,7 +321,6 @@ export function Reader({
       <ReaderBar
         ref={bar}
         title={book.title}
-        back={back}
         settings={settings}
         isVisible={isVisible}
         isOutlineOpen={isOutlineOpen}
@@ -415,7 +391,7 @@ export function Reader({
           onLinkClick={(destination) => void goToDestination(destination)}
           loading={<p className="loading">Abriendo el libro…</p>}
         >
-          {isReady && (
+          {document && (
             <PageScroller
               ref={scroller}
               pageCount={document.pageCount}
@@ -444,7 +420,6 @@ export function Reader({
               onPageClick={highlighting.openAt}
               isClickable={highlighting.hasHighlightAt}
               initialProgress={book.progress}
-              initialVisit={visited ? getAnnotationTarget(visited) : null}
               onCurrentPageChange={setCurrentPage}
               onProgress={saveProgress}
               onScrollbarWidth={setScrollbarWidth}

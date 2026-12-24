@@ -1,4 +1,5 @@
 import type { Annotation, HighlightColor } from '@pdfbook/shared';
+import type { PageTarget } from '../pdf/destination';
 import { COLOR_LABELS } from './highlights';
 
 export type TypeFilter = 'all' | 'highlights' | 'notes' | 'bookmarks';
@@ -41,14 +42,9 @@ function getPlace(annotation: Annotation) {
 }
 
 /** Las que cumplen el filtro, en el orden del libro. */
-export function listAnnotations(
-  annotations: readonly Annotation[],
-  filter: AnnotationFilter,
-  /** Una que se muestra igual, porque se está editando. */
-  editedId: string | null = null,
-) {
+export function listAnnotations(annotations: readonly Annotation[], filter: AnnotationFilter) {
   return annotations
-    .filter((annotation) => annotation.id === editedId || matches(annotation, filter))
+    .filter((annotation) => matches(annotation, filter))
     .sort((a, b) => {
       const placeA = getPlace(a);
       const placeB = getPlace(b);
@@ -56,15 +52,10 @@ export function listAnnotations(
     });
 }
 
-/** La lista ya ordenada, separada por página. */
-export function groupByPage(list: readonly Annotation[]) {
-  const pages = new Map<number, Annotation[]>();
-  for (const annotation of list) {
-    const current = pages.get(annotation.page);
-    if (current) current.push(annotation);
-    else pages.set(annotation.page, [annotation]);
-  }
-  return [...pages];
+/** Adónde ir para verla: un subrayado, a su altura. Lo demás es de toda la página. */
+export function getAnnotationTarget(annotation: Annotation): PageTarget {
+  const offset = annotation.type === 'highlight' ? annotation.rects[0]!.y / 100 : 0;
+  return { page: annotation.page, offset };
 }
 
 export function getAnnotationLabel(annotation: Annotation) {
