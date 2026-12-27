@@ -77,8 +77,6 @@ Casos borde:
 
 ## Extras para después
 - Exportar las notas de un libro a Markdown
-- Buscar entre todas las notas de todos los libros
-- Colecciones
 
 ## Stack
 - **Frontend:** React 19 + TypeScript
