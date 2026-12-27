@@ -1,5 +1,7 @@
 # PDFBOOK!
 
+[![CI](https://github.com/AleSang-cell/pdfbook/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AleSang-cell/pdfbook/actions/workflows/ci.yml)
+
 App web de escritorio para leer y estudiar PDFs, con biblioteca personal y anotaciones.
 
 La definición completa está en [`docs/idea-pdfbook.md`](docs/idea-pdfbook.md).
@@ -53,6 +55,8 @@ Después de traer cambios, corré `npm install` y `npm run db:migrate` por si ha
 | `npm test` | Corre los tests del cliente y del servidor (usa la base de prueba) |
 | `npm run db:generate` | Genera una migración a partir de `server/src/db/schema.ts` |
 | `npm run db:migrate` | Aplica las migraciones pendientes en la base de desarrollo |
+
+Cada pull request corre `typecheck`, `lint` y los tests en GitHub Actions, con su propia base de prueba.
 
 ## Base de datos
 
