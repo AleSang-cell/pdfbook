@@ -5,11 +5,11 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['**/dist/', '**/coverage/']),
+  globalIgnores(['**/dist/', '**/coverage/', 'test-results/']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['server/**/*.ts', '**/*.config.{js,ts}'],
+    files: ['server/**/*.ts', 'e2e/**/*.ts', '**/*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
   {

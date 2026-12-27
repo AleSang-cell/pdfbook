@@ -23,6 +23,7 @@ Monorepo con npm workspaces, todo en TypeScript:
 - `client/`: React 19 + Vite, react-pdf (PDF.js)
 - `server/`: Express, Drizzle, PostgreSQL local
 - `shared/`: tipos y validaciones que usan ambos (ej. `Annotation`, colores)
+- `e2e/`: tests de la app en un navegador
 
 ## Comandos
 
@@ -33,6 +34,7 @@ Desde la raíz. Mantené esta lista al día:
 - `npm run typecheck`
 - `npm run lint`
 - `npm test`: cliente y servidor; usa la base de `TEST_DATABASE_URL` y vacía sus tablas
+- `npm run test:e2e`: la app en Chromium con Playwright (`npx playwright install chromium` la primera vez); usa la misma base que `npm test`, así que no van a la vez
 - `npm run db:generate` / `npm run db:migrate`: migraciones de Drizzle
 
 ## Convenciones
