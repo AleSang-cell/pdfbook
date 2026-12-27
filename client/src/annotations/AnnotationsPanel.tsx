@@ -16,6 +16,8 @@ interface AnnotationsPanelProps {
   onFilter: (filter: AnnotationFilter) => void;
   onSelect: (annotation: Annotation) => void;
   onAddNote: () => void;
+  /** Recibe las que se ven con el filtro, en el orden del libro. */
+  onExport: (annotations: readonly Annotation[]) => void;
 }
 
 /** Todas las anotaciones del libro. */
@@ -26,6 +28,7 @@ export function AnnotationsPanel({
   onFilter,
   onSelect,
   onAddNote,
+  onExport,
 }: AnnotationsPanelProps) {
   const list = useMemo(() => listAnnotations(annotations, filter), [annotations, filter]);
 
@@ -56,6 +59,14 @@ export function AnnotationsPanel({
       )}
       <button className="button" type="button" onClick={onAddNote}>
         Agregar nota a esta página
+      </button>
+      <button
+        className="button"
+        type="button"
+        disabled={!isLoaded || list.length === 0}
+        onClick={() => onExport(list)}
+      >
+        Exportar a Markdown
       </button>
     </aside>
   );

@@ -73,10 +73,8 @@ Casos borde:
 - **Editar o borrar:** clic sobre un subrayado abre el mismo menú flotante con opciones de cambiar color, editar o borrar. Borrar es inmediato, con "Deshacer" durante unos 8 segundos.
 - **Superpuestos:** se permiten, con el más corto arriba. Repetir la misma selección cambia el color en vez de duplicar.
 - **Panel lateral:** se abre con `A` o con el botón de la barra, y **empuja la página hacia un costado**. Lista todas las anotaciones por página; clic para saltar. Filtros por tipo (subrayado / nota / marcador) y por color: "Notas" incluye las sueltas y los subrayados con nota, y elegir un color muestra solo subrayados. Tiene un botón para agregar una nota a la página actual.
+- **Exportar:** otro botón del panel descarga en Markdown las anotaciones que se ven con el filtro elegido, agrupadas por página: lo subrayado como cita, con su significado y su nota. El archivo se genera en el navegador y lleva el título del libro.
 - Cada subrayado se guarda con: página, texto seleccionado y posición relativa a la página (en porcentajes), para que se vea igual con cualquier zoom.
-
-## Extras para después
-- Exportar las notas de un libro a Markdown
 
 ## Stack
 - **Frontend:** React 19 + TypeScript
