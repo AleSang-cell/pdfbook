@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSPropertie
 import { getAnnotationTarget, NO_FILTER } from '../annotations/annotation-list';
 import { AnnotationsPanel } from '../annotations/AnnotationsPanel';
 import { getBookmarkedPages } from '../annotations/bookmarks';
+import { downloadMarkdown } from '../annotations/download-file';
+import { getExportFileName, toMarkdown } from '../annotations/export-markdown';
 import { HighlightLayer } from '../annotations/HighlightLayer';
 import { HighlightMenu } from '../annotations/HighlightMenu';
 import { MarginNotes } from '../annotations/MarginNotes';
@@ -217,6 +219,11 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     if (annotation.type !== 'bookmark') highlighting.open(annotation);
   }
 
+  function exportAnnotations(list: readonly Annotation[]) {
+    downloadMarkdown(getExportFileName(book.title), toMarkdown(book, list));
+    scroller.current?.focus();
+  }
+
   function closePanel() {
     setOpenPanel(null);
     scroller.current?.focus();
@@ -374,6 +381,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
           onFilter={setAnnotationFilter}
           onSelect={goToAnnotation}
           onAddNote={() => highlighting.addPageNote(currentPage)}
+          onExport={exportAnnotations}
         />
       )}
       <main ref={content} className="reader-content">

@@ -1092,6 +1092,10 @@ button.outline-title:hover,
   margin-top: 1rem;
 }
 
+.annotations-panel > .button + .button {
+  margin-top: 0.5rem;
+}
+
 .type-filters,
 .color-filters {
   display: flex;

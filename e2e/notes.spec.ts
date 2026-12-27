@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import type { Page } from '@playwright/test';
 import {
+  BOOK_TITLE,
   bookText,
   firstLine,
   goToPage,
@@ -93,4 +96,35 @@ test('el panel lista las anotaciones, las filtra y lleva a cada una', async ({ l
   await types.getByRole('button', { name: 'Todo' }).click();
   await entries.filter({ hasText: 'Con comentario' }).getByRole('button').click();
   await expect(bookText(page, secondLine(1))).toBeInViewport();
+});
+
+async function exportNotes(page: Page) {
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar a Markdown' }).click();
+  const file = await download;
+  return { name: file.suggestedFilename(), content: await readFile(await file.path(), 'utf8') };
+}
+
+test('exporta a Markdown las anotaciones que muestra el panel', async ({ library: page }) => {
+  await openBook(page);
+  await selectLine(page, firstLine(1));
+  await page.keyboard.press('n');
+  await page.getByRole('textbox', { name: 'Nota', exact: true }).fill('Con comentario');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('b');
+  await page.keyboard.press('a');
+
+  const all = await exportNotes(page);
+  expect(all.name).toBe(`${BOOK_TITLE}.md`);
+  expect(all.content).toContain(
+    `## Página 1\n\n**Marcador**\n\n**Importante**\n\n> ${firstLine(1)}\n\nCon comentario\n`,
+  );
+
+  const panel = page.getByRole('complementary', { name: 'Anotaciones' });
+  await panel.getByRole('button', { name: 'Marcadores' }).click();
+  const bookmarks = await exportNotes(page);
+  expect(bookmarks.content).toMatch(/## Página 1\n\n\*\*Marcador\*\*\n$/);
+
+  await panel.getByRole('button', { name: 'Duda' }).click();
+  await expect(panel.getByRole('button', { name: 'Exportar a Markdown' })).toBeDisabled();
 });
