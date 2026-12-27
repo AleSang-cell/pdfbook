@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      # La misma imagen que docker-compose.yml. La base vive solo durante la corrida.
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: pdfbook
+          POSTGRES_PASSWORD: pdfbook
+          POSTGRES_DB: pdfbook_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U pdfbook -d pdfbook_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        id: install
+        run: npm ci
+
+      - name: Tipos
+        run: npm run typecheck
+
+      # Lint y tests corren aunque falle un paso anterior, para ver todos los problemas juntos.
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://pdfbook:pdfbook@localhost:5432/pdfbook_test
