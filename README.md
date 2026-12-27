@@ -50,13 +50,16 @@ Después de traer cambios, corré `npm install` y `npm run db:migrate` por si ha
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Levanta el cliente y el servidor |
-| `npm run typecheck` | Revisa los tipos de los tres workspaces |
+| `npm run typecheck` | Revisa los tipos de todo el proyecto |
 | `npm run lint` | Corre ESLint |
 | `npm test` | Corre los tests del cliente y del servidor (usa la base de prueba) |
+| `npm run test:e2e` | Prueba la app en un navegador (usa la base de prueba) |
 | `npm run db:generate` | Genera una migración a partir de `server/src/db/schema.ts` |
 | `npm run db:migrate` | Aplica las migraciones pendientes en la base de desarrollo |
 
-Cada pull request corre `typecheck`, `lint` y los tests en GitHub Actions, con su propia base de prueba.
+Los tests en un navegador usan Playwright, que necesita su propio Chromium. Se descarga una sola vez con `npx playwright install chromium`. No los corras a la vez que `npm test`: comparten la base.
+
+Cada pull request corre `typecheck`, `lint` y todos los tests en GitHub Actions, con su propia base de prueba.
 
 ## Base de datos
 
@@ -73,3 +76,4 @@ Los PDFs y las portadas se guardan en `uploads/`, que se crea sola al levantar e
 - `client/`: React y Vite
 - `server/`: Express, Drizzle y PostgreSQL
 - `shared/`: validaciones y tipos que usan ambos
+- `e2e/`: tests de la app en un navegador
