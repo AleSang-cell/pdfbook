@@ -34,7 +34,7 @@ test('la página ocupa el ancho disponible, con un tope', () => {
 
 test('ubica las páginas con su tamaño real, o el estimado si no se conoce', () => {
   expect(layoutOf(3, [[2, LANDSCAPE]])).toEqual({
-    widths: [100, 100, 100],
+    width: 100,
     tops: [18, 236, 304],
     heights: [200, 50, 200],
     totalHeight: 522,

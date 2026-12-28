@@ -9,9 +9,10 @@ export const PAGE_GAP = 18;
 const PAGE_MAX_WIDTH = 900;
 const SIDE_MARGIN = 24;
 
-/** Posición vertical de cada página, en píxeles. La página 1 es el índice 0. */
+/** Ubicación de las páginas, en píxeles. La página 1 es el índice 0. */
 export interface PageLayout {
-  widths: number[];
+  /** El mismo para todas. */
+  width: number;
   tops: number[];
   heights: number[];
   totalHeight: number;
@@ -40,21 +41,19 @@ export function createPageLayout({
   viewportWidth,
   topInset,
 }: PageLayoutOptions): PageLayout {
-  const widths: number[] = [];
   const tops: number[] = [];
   const heights: number[] = [];
-  const pageWidth = getPageWidth(viewportWidth);
+  const width = getPageWidth(viewportWidth);
   let top = topInset + PAGE_GAP;
   for (let page = 1; page <= pageCount; page += 1) {
     const size = knownSizes.get(page) ?? estimatedSize;
     // En píxeles enteros, para que el texto no se vea borroso.
-    const pageHeight = Math.max(1, Math.round((pageWidth * size.height) / size.width));
-    widths.push(pageWidth);
+    const pageHeight = Math.max(1, Math.round((width * size.height) / size.width));
     tops.push(top);
     heights.push(pageHeight);
     top += pageHeight + PAGE_GAP;
   }
-  return { widths, tops, heights, totalHeight: top };
+  return { width, tops, heights, totalHeight: top };
 }
 
 /** Un punto de una página, en porcentajes. */
@@ -73,15 +72,15 @@ export interface PageView {
 }
 
 /** Las páginas van centradas. */
-export function getPageLeft({ widths }: PageLayout, page: number, viewportWidth: number) {
-  return Math.max(0, Math.round((viewportWidth - widths[page - 1]!) / 2));
+export function getPageLeft({ width }: PageLayout, viewportWidth: number) {
+  return Math.max(0, Math.round((viewportWidth - width) / 2));
 }
 
 /** Pasa una posición de una página, en porcentajes, a píxeles dentro del scroll. */
 export function getRectBox({ layout, width }: PageView, page: number, rect: Rect): Box {
-  const pageWidth = layout.widths[page - 1]!;
+  const pageWidth = layout.width;
   const pageHeight = layout.heights[page - 1]!;
-  const left = getPageLeft(layout, page, width) + (rect.x / 100) * pageWidth;
+  const left = getPageLeft(layout, width) + (rect.x / 100) * pageWidth;
   const top = layout.tops[page - 1]! + (rect.y / 100) * pageHeight;
   return {
     left,

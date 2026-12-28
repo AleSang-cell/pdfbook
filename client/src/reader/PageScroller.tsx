@@ -289,9 +289,9 @@ export function PageScroller({
             viewport.scrollTop - viewport.height,
             viewport.scrollTop + 2 * viewport.height,
           ).map((page) => {
-            const width = layout.widths[page - 1]!;
+            const { width } = layout;
             const height = layout.heights[page - 1]!;
-            const left = getPageLeft(layout, page, viewport.width);
+            const left = getPageLeft(layout, viewport.width);
             return (
               <div
                 key={page}
