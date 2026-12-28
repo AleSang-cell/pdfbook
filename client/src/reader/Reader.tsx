@@ -25,7 +25,7 @@ import { ReaderBar } from './ReaderBar';
 import { ReaderError } from './ReaderError';
 import { SearchBox } from './SearchBox';
 import { getRectBox, getVisibleBox, type PageView } from './page-layout';
-import { getPlainKey, isFindShortcut, isTyping } from './shortcuts';
+import { getPageStep, getPlainKey, isFindShortcut, isTyping } from './shortcuts';
 import { useAutoHide } from './useAutoHide';
 import { useSaveProgress } from './useSaveProgress';
 import { useSearch } from './useSearch';
@@ -113,6 +113,14 @@ export function Reader({ book, initialSettings }: ReaderProps) {
       return;
     }
     if (event.repeat || isTyping(event.target)) return;
+    const step = getPageStep(event);
+    if (step !== null) {
+      event.preventDefault();
+      scroller.current?.step(step);
+      // El foco puede estar en un enlace de una página que desaparece.
+      scroller.current?.focus();
+      return;
+    }
     const key = getPlainKey(event);
     if (key === 'h') highlighting.highlight();
     if (key === 'a') toggleAnnotations();

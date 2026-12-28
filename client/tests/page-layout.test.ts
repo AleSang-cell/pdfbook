@@ -4,6 +4,7 @@ import {
   createPageLayout,
   findCurrentPage,
   findPagesBetween,
+  findPageStep,
   findTargetAt,
   getPageWidth,
   getReadingProgress,
@@ -211,5 +212,51 @@ describe('moveScroll', () => {
     expect(moveScroll(previous, next, { scrollTop, viewportHeight })).toBe(
       next.totalHeight - viewportHeight,
     );
+  });
+});
+
+describe('findPageStep', () => {
+  // Con un margen de 18, las páginas empiezan en 0, 218, 436 y 654. El scroll llega hasta 740.
+  const layout = layoutOf(4);
+  const stepFrom = (scrollTop: number, step: 1 | -1, pages = layout) =>
+    findPageStep(pages, { scrollTop, viewportHeight: 150 }, step, 18);
+
+  test('desde el principio de una página, va a la de al lado', () => {
+    expect(stepFrom(218, 1)).toBe(3);
+    expect(stepFrom(218, -1)).toBe(1);
+  });
+
+  test('desde la mitad, vuelve primero al principio de la misma', () => {
+    expect(stepFrom(300, 1)).toBe(3);
+    expect(stepFrom(300, -1)).toBe(2);
+  });
+
+  test('no saltea la siguiente aunque ya sea la que más se ve', () => {
+    expect(findCurrentPage(layout, 400, 150)).toBe(3);
+    expect(stepFrom(400, 1)).toBe(3);
+  });
+
+  test('no se traba si el scroll quedó redondeado', () => {
+    expect(stepFrom(217.4, 1)).toBe(3);
+    expect(stepFrom(218.6, -1)).toBe(1);
+  });
+
+  test('en los extremos del libro no hay adónde ir', () => {
+    expect(stepFrom(0, -1)).toBeNull();
+    expect(stepFrom(740, 1)).toBeNull();
+    expect(stepFrom(740, -1)).toBe(4);
+  });
+
+  test('desde el final, retrocede aunque entren varias páginas en pantalla', () => {
+    // Las tres últimas miden 50: empiezan en 0, 218, 286 y 354, pero el scroll llega hasta 290.
+    const short = layoutOf(4, [
+      [2, LANDSCAPE],
+      [3, LANDSCAPE],
+      [4, LANDSCAPE],
+    ]);
+    expect(short.totalHeight - 150).toBe(290);
+    expect(stepFrom(290, 1, short)).toBeNull();
+    expect(stepFrom(290, -1, short)).toBe(3);
+    expect(stepFrom(286, -1, short)).toBe(2);
   });
 });
