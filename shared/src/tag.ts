@@ -25,5 +25,4 @@ export const tagIdsSchema = z
 export const tagSchema = z.object({ id: z.uuid(), name: z.string() });
 export const tagListSchema = z.array(tagSchema);
 
-export type CreateTagInput = z.input<typeof createTagSchema>;
 export type Tag = z.infer<typeof tagSchema>;

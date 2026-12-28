@@ -118,6 +118,5 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 export type Rect = z.infer<typeof rectSchema>;
 export type CreateAnnotationInput = z.input<typeof createAnnotationSchema>;
 export type UpdateHighlightInput = z.input<typeof updateHighlightSchema>;
-export type UpdatePageNoteInput = z.input<typeof updatePageNoteSchema>;
 export type Annotation = z.infer<typeof annotationSchema>;
 export type AnnotationType = Annotation['type'];
