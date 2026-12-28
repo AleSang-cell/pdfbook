@@ -18,6 +18,7 @@ interface ReaderBarProps {
   isOutlineOpen: boolean;
   isSearchOpen: boolean;
   isAnnotationsOpen: boolean;
+  isShortcutsOpen: boolean;
   /** La página actual tiene un marcador. */
   isBookmarked: boolean;
   canBookmark: boolean;
@@ -28,6 +29,7 @@ interface ReaderBarProps {
   onToggleSearch: () => void;
   onToggleBookmark: () => void;
   onToggleAnnotations: () => void;
+  onToggleShortcuts: () => void;
   /** Se usó un botón con el mouse: el foco puede volver a la lectura. */
   onMouseUse: () => void;
   /** Con el teclado se puede llegar a la barra aunque esté oculta. */
@@ -44,6 +46,7 @@ export function ReaderBar({
   isOutlineOpen,
   isSearchOpen,
   isAnnotationsOpen,
+  isShortcutsOpen,
   isBookmarked,
   canBookmark,
   isLoading,
@@ -52,6 +55,7 @@ export function ReaderBar({
   onToggleSearch,
   onToggleBookmark,
   onToggleAnnotations,
+  onToggleShortcuts,
   onMouseUse,
   onFocus,
   children,
@@ -145,6 +149,20 @@ export function ReaderBar({
             <path d="M3 4h14v12H3zM12 4v12" />
           </Icon>
           <span>Anotaciones</span>
+        </button>
+        <button
+          className="icon-button"
+          type="button"
+          title="Atajos de teclado (?)"
+          aria-label="Atajos de teclado"
+          aria-expanded={isShortcutsOpen}
+          disabled={isLoading}
+          onClick={onToggleShortcuts}
+        >
+          <Icon>
+            <rect x="2.8" y="2.8" width="14.4" height="14.4" rx="2.5" />
+            <path d="M7.8 8.1a2.2 2.2 0 1 1 3.4 1.8c-.8.5-1.2.9-1.2 1.7M10 13.2v1.5" />
+          </Icon>
         </button>
       </div>
     </header>

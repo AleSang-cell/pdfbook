@@ -13,6 +13,8 @@ const press = (key: string, modifiers = {}) => ({
 test('un atajo de una letra no distingue mayúsculas ni acepta modificadores', () => {
   expect(getPlainKey(press('b'))).toBe('b');
   expect(getPlainKey(press('B', { shiftKey: true }))).toBe('b');
+  // En casi todos los teclados se escribe con Mayús.
+  expect(getPlainKey(press('?', { shiftKey: true }))).toBe('?');
   expect(getPlainKey(press('b', { ctrlKey: true }))).toBeNull();
   expect(getPlainKey(press('b', { altKey: true }))).toBeNull();
   expect(getPlainKey(press('b', { metaKey: true }))).toBeNull();
