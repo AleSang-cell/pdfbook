@@ -56,9 +56,7 @@ test('reconoce la misma selección aunque la posición varíe un poco', () => {
 test('pasa una posición en porcentajes al lugar que ocupa en el scroll', () => {
   const layout = createPageLayout({
     pageCount: 2,
-    zoom: 'width',
     viewportWidth: 1100,
-    viewportHeight: 800,
     topInset: 52,
     knownSizes: new Map(),
     estimatedSize: { width: 450, height: 600 },

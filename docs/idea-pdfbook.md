@@ -60,7 +60,7 @@ Casos borde:
 4. **Scroll continuo**, como un documento. La "página actual" es la que ocupa más espacio en pantalla.
 5. Saltar a una página por número o por el índice del PDF (panel lateral). Con `→` se va al principio de la página siguiente; con `←`, al de la actual y, si ya se está ahí, al de la anterior.
 6. `Ctrl+F` para buscar texto dentro del libro.
-7. Ajustes de lectura **globales**: tema (claro / sepia / oscuro) y zoom (ajustar al ancho / a la página).
+7. Las páginas se ajustan al ancho de la ventana, con un tope. El tema (claro / sepia / oscuro) es un ajuste **global**.
 8. La posición se guarda sola al salir.
 
 ### 4. Subrayar y anotar
@@ -88,7 +88,7 @@ Casos borde:
 
 **users**: id, nombre, email (único), hash de la contraseña, fecha de creación.
 
-**user_settings**: user_id, tema (claro / sepia / oscuro), modo de zoom (ancho / página), último color usado para subrayar (empieza en `important`). Uno por usuario; los ajustes son globales.
+**user_settings**: user_id, tema (claro / sepia / oscuro), último color usado para subrayar (empieza en `important`). Uno por usuario; los ajustes son globales.
 
 **books**
 - id, user_id, título, autor (opcional)

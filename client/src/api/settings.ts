@@ -32,8 +32,8 @@ export async function fetchSettings(signal?: AbortSignal) {
 export const saveSettings = (settings: Settings) => enqueue(() => putSettings(settings));
 
 /**
- * Parte de lo que tiene el servidor: subrayar no puede cambiar el tema ni el zoom, que acá pueden ser
- * los de otro momento o los que se usan cuando falla la carga.
+ * Parte de lo que tiene el servidor: subrayar no puede cambiar el tema, que acá puede ser el de otro
+ * momento o el que se usa cuando falla la carga.
  */
 export const saveLastColor = (lastColor: HighlightColor) =>
   enqueue(async () => putSettings({ ...(await requestSettings()), lastColor }));

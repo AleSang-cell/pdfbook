@@ -24,26 +24,26 @@ test('guarda de a uno y en orden, aunque uno falle, y lee después', async () =>
     return new Response(null, { status: 204 });
   });
 
-  const first = saveSettings({ theme: 'dark', zoom: 'width', lastColor: 'important' });
-  const second = saveSettings({ theme: 'sepia', zoom: 'page', lastColor: 'doubt' });
+  const first = saveSettings({ theme: 'dark', lastColor: 'important' });
+  const second = saveSettings({ theme: 'sepia', lastColor: 'doubt' });
   const settings = fetchSettings();
 
   await expect(first).rejects.toMatchObject({ status: 500 });
   await second;
-  expect(await settings).toEqual({ theme: 'sepia', zoom: 'page', lastColor: 'doubt' });
+  expect(await settings).toEqual({ theme: 'sepia', lastColor: 'doubt' });
   expect(log).toEqual(['empieza dark', 'termina dark', 'empieza sepia', 'termina sepia', 'lee']);
 });
 
-test('guardar el último color conserva el tema y el zoom que tiene el servidor', async () => {
-  let saved: Settings = { theme: 'light', zoom: 'width', lastColor: 'important' };
+test('guardar el último color conserva el tema que tiene el servidor', async () => {
+  let saved: Settings = { theme: 'light', lastColor: 'important' };
   vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
     if (init?.method !== 'PUT') return Response.json(saved);
     saved = JSON.parse(init.body as string) as Settings;
     return new Response(null, { status: 204 });
   });
 
-  void saveSettings({ theme: 'dark', zoom: 'page', lastColor: 'important' });
+  void saveSettings({ theme: 'dark', lastColor: 'important' });
   await saveLastColor('review');
 
-  expect(saved).toEqual({ theme: 'dark', zoom: 'page', lastColor: 'review' });
+  expect(saved).toEqual({ theme: 'dark', lastColor: 'review' });
 });

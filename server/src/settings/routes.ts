@@ -20,7 +20,6 @@ export function createSettingsRouter({ db, requireAuth }: SettingsRouterOptions)
     const [row] = await db
       .select({
         theme: userSettings.theme,
-        zoom: userSettings.zoom,
         lastColor: userSettings.lastColor,
       })
       .from(userSettings)

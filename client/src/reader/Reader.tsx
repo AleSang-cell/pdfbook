@@ -413,7 +413,6 @@ export function Reader({ book, initialSettings }: ReaderProps) {
               ref={scroller}
               pageCount={document.pageCount}
               firstPageSize={document.firstPageSize}
-              zoom={settings.zoom}
               searchQuery={search.query}
               activeMatch={search.active}
               renderPageLayers={(page) => (
