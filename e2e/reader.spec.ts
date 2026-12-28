@@ -3,8 +3,10 @@ import {
   bookText,
   firstLine,
   goToPage,
+  highlights,
   openBook,
   pageInput,
+  selectLine,
   showBar,
   waitForSave,
 } from './reader-page';
@@ -101,4 +103,41 @@ test('pasa de página con las flechas', async ({ library: page }) => {
   await expect(pageInput(page)).toHaveValue('5');
   await page.keyboard.press('ArrowLeft');
   await expect(pageInput(page)).toHaveValue('4');
+});
+
+test('muestra los atajos con ? o con el botón', async ({ library: page }) => {
+  await openBook(page);
+  const guide = page.getByRole('complementary', { name: 'Atajos de teclado' });
+
+  await page.keyboard.press('?');
+  await expect(guide).toBeVisible();
+  await page.keyboard.press('?');
+  await expect(guide).toBeHidden();
+
+  await showBar(page);
+  const button = page.getByRole('button', { name: 'Atajos de teclado' });
+  await button.click();
+  await expect(guide).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
+
+  // El buscador la reemplaza, y ahí el signo es texto.
+  await page.keyboard.press('?');
+  await page.keyboard.press('Control+f');
+  await expect(guide).toBeHidden();
+  const input = page.getByRole('textbox', { name: 'Buscar en el libro' });
+  await expect(input).toBeFocused();
+  await page.keyboard.press('?');
+  await expect(input).toHaveValue('?');
+  await expect(guide).toBeHidden();
+});
+
+test('se puede subrayar con la guía de atajos abierta', async ({ library: page }) => {
+  await openBook(page);
+  const guide = page.getByRole('complementary', { name: 'Atajos de teclado' });
+  await page.keyboard.press('?');
+  await selectLine(page, firstLine(1));
+  await waitForSave(page, '/annotations', () => page.keyboard.press('h'));
+  await expect(highlights(page)).toHaveCount(1);
+  await expect(guide).toBeVisible();
 });

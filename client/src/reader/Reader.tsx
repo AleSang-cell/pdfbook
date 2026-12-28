@@ -24,6 +24,7 @@ import { PageScroller, type PageScrollerHandle } from './PageScroller';
 import { ReaderBar } from './ReaderBar';
 import { ReaderError } from './ReaderError';
 import { SearchBox } from './SearchBox';
+import { ShortcutsGuide } from './ShortcutsGuide';
 import { getRectBox, getVisibleBox, type PageView } from './page-layout';
 import { getPageStep, getPlainKey, isFindShortcut, isTyping } from './shortcuts';
 import { useAutoHide } from './useAutoHide';
@@ -77,9 +78,10 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     onRestore: restoreAnnotation,
   });
   const [hasError, setHasError] = useState(false);
-  const [openPanel, setOpenPanel] = useState<'outline' | 'search' | null>(null);
+  const [openPanel, setOpenPanel] = useState<'outline' | 'search' | 'shortcuts' | null>(null);
   const isOutlineOpen = openPanel === 'outline';
   const isSearchOpen = openPanel === 'search';
+  const isShortcutsOpen = openPanel === 'shortcuts';
   /** Empuja la página en vez de taparla, así que puede estar abierto junto con los otros. */
   const [isAnnotationsOpen, setIsAnnotationsOpen] = useState(false);
   /** Se conserva al cerrar el panel. */
@@ -124,6 +126,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     const key = getPlainKey(event);
     if (key === 'h') highlighting.highlight();
     if (key === 'a') toggleAnnotations();
+    if (key === '?') toggleShortcuts();
     if (key === 'n') {
       // Sin esto, la letra se escribiría en la nota.
       event.preventDefault();
@@ -237,6 +240,11 @@ export function Reader({ book, initialSettings }: ReaderProps) {
     scroller.current?.focus();
   }
 
+  function toggleShortcuts() {
+    if (isShortcutsOpen) closePanel();
+    else setOpenPanel('shortcuts');
+  }
+
   const visibleAlert = alert ?? annotationsError;
 
   function handleAlertClick() {
@@ -342,6 +350,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         isOutlineOpen={isOutlineOpen}
         isSearchOpen={isSearchOpen}
         isAnnotationsOpen={isAnnotationsOpen}
+        isShortcutsOpen={isShortcutsOpen}
         isBookmarked={bookmarkedPages.has(currentPage)}
         canBookmark={hasAnnotations}
         isLoading={!document}
@@ -351,6 +360,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
         onToggleSearch={() => (isSearchOpen ? closePanel() : openSearch())}
         onToggleBookmark={() => toggleBookmark(currentPage)}
         onToggleAnnotations={toggleAnnotations}
+        onToggleShortcuts={toggleShortcuts}
         onFocus={show}
       >
         <PageInput
@@ -381,6 +391,7 @@ export function Reader({ book, initialSettings }: ReaderProps) {
           onClose={closePanel}
         />
       )}
+      {isShortcutsOpen && <ShortcutsGuide onClose={closePanel} />}
       {document && isAnnotationsOpen && (
         <AnnotationsPanel
           annotations={annotations}

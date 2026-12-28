@@ -62,6 +62,7 @@ Casos borde:
 6. `Ctrl+F` para buscar texto dentro del libro.
 7. Las páginas se ajustan al ancho de la ventana, con un tope. El tema (claro / sepia / oscuro) es un ajuste **global**.
 8. La posición se guarda sola al salir.
+9. Con `?` o con el último botón de la barra se abre una guía de atajos, a la derecha. No se cierra con un clic afuera, para poder probarlos con la guía a la vista. Ocupa el lugar del índice y del buscador: se abre de a uno.
 
 ### 4. Subrayar y anotar
 - **Subrayar:** seleccionar texto → menú flotante con los 5 colores, nota y copiar. Atajo `H` subraya con el último color usado.
