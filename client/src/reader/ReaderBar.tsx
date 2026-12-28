@@ -56,9 +56,6 @@ export function ReaderBar({
   onFocus,
   children,
 }: ReaderBarProps) {
-  const isFitToWidth = settings.zoom === 'width';
-  const zoomAction = isFitToWidth ? 'Ajustar a la página' : 'Ajustar al ancho';
-
   return (
     <header
       ref={ref}
@@ -95,21 +92,6 @@ export function ReaderBar({
             </button>
           ))}
         </div>
-        <button
-          className="icon-button"
-          type="button"
-          title={zoomAction}
-          aria-label={zoomAction}
-          onClick={() => onChangeSettings({ zoom: isFitToWidth ? 'page' : 'width' })}
-        >
-          <Icon>
-            {isFitToWidth ? (
-              <path d="M3 3h14M3 17h14M10 5.5v9M7.5 8 10 5.5 12.5 8M7.5 12l2.5 2.5 2.5-2.5" />
-            ) : (
-              <path d="M3 3v14M17 3v14M5.5 10h9M8 7.5 5.5 10 8 12.5M12 7.5l2.5 2.5-2.5 2.5" />
-            )}
-          </Icon>
-        </button>
         <button
           className="icon-button"
           type="button"

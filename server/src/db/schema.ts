@@ -1,4 +1,4 @@
-import { ANNOTATION_TYPES, HIGHLIGHT_COLORS, THEMES, ZOOM_MODES, type Rect } from '@pdfbook/shared';
+import { ANNOTATION_TYPES, HIGHLIGHT_COLORS, THEMES, type Rect } from '@pdfbook/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -48,7 +48,6 @@ export const userSettings = pgTable('user_settings', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   theme: text('theme', { enum: THEMES }).notNull(),
-  zoom: text('zoom', { enum: ZOOM_MODES }).notNull(),
   lastColor: text('last_color', { enum: HIGHLIGHT_COLORS }).notNull().default('important'),
 });
 

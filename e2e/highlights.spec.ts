@@ -9,7 +9,6 @@ import {
   secondLine,
   selectionMenu,
   selectLine,
-  showBar,
   waitForSave,
 } from './reader-page';
 import { expect, test } from './test';
@@ -28,10 +27,9 @@ test('subraya lo seleccionado con el color elegido', async ({ library: page }) =
   await expect(highlights(page)).toHaveAttribute('data-color', 'definition');
   await expectHighlightOver(page, firstLine(1));
 
-  // Con otro zoom sigue sobre el mismo texto.
+  // Con las páginas más angostas sigue sobre el mismo texto.
   const { width } = (await bookText(page, firstLine(1)).boundingBox())!;
-  await showBar(page);
-  await page.getByRole('button', { name: 'Ajustar a la página' }).click();
+  await page.setViewportSize({ width: 700, height: 720 });
   await expect
     .poll(async () => (await bookText(page, firstLine(1)).boundingBox())?.width)
     .toBeLessThan(width * 0.9);

@@ -1,4 +1,4 @@
-import type { ReadingProgress, ZoomMode } from '@pdfbook/shared';
+import type { ReadingProgress } from '@pdfbook/shared';
 import {
   useCallback,
   useEffect,
@@ -22,7 +22,6 @@ import {
   findCurrentPage,
   findPagesBetween,
   findPageStep,
-  findTargetAt,
   getPageLeft,
   getReadingProgress,
   getScrollTop,
@@ -62,7 +61,6 @@ interface PageScrollerProps {
   ref: Ref<PageScrollerHandle>;
   pageCount: number;
   firstPageSize: PageSize;
-  zoom: ZoomMode;
   /** Lo que se busca, o vacío. */
   searchQuery: string;
   activeMatch: Match | null;
@@ -99,7 +97,6 @@ export function PageScroller({
   ref,
   pageCount,
   firstPageSize,
-  zoom,
   searchQuery,
   activeMatch,
   renderPageLayers,
@@ -118,21 +115,18 @@ export function PageScroller({
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
 
   const viewportWidth = viewport?.width;
-  const viewportHeight = viewport?.height;
   const layout = useMemo(
     () =>
-      viewportWidth === undefined || viewportHeight === undefined
+      viewportWidth === undefined
         ? null
         : createPageLayout({
             pageCount,
-            zoom,
             viewportWidth,
-            viewportHeight,
             topInset: BAR_HEIGHT,
             knownSizes,
             estimatedSize: firstPageSize,
           }),
-    [pageCount, zoom, viewportWidth, viewportHeight, knownSizes, firstPageSize],
+    [pageCount, viewportWidth, knownSizes, firstPageSize],
   );
 
   /**
@@ -157,9 +151,7 @@ export function PageScroller({
     const { clientWidth: width, clientHeight: height } = element;
     const firstLayout = createPageLayout({
       pageCount,
-      zoom,
       viewportWidth: width,
-      viewportHeight: height,
       topInset: BAR_HEIGHT,
       knownSizes,
       estimatedSize: firstPageSize,
@@ -232,18 +224,6 @@ export function PageScroller({
     previousLayout.current = next;
     if (!element || !viewport) return;
 
-    if (previous && previous.zoom !== next.zoom) {
-      // Al ajustar a la página entra entera, así que se muestra desde arriba. Si no, se conserva lo
-      // que está justo debajo de la barra.
-      const { page, offset } =
-        next.zoom === 'page'
-          ? { page: findCurrentPage(previous, viewport.scrollTop, viewport.height), offset: 0 }
-          : findTargetAt(previous, viewport.scrollTop + TARGET_MARGIN);
-      destination.current = {
-        progress: { lastPage: page, lastPosition: offset },
-        margin: TARGET_MARGIN,
-      };
-    }
     if (destination.current) {
       scrollToDestination(next);
       return;
