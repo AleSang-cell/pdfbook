@@ -187,6 +187,29 @@ interface ScrollPosition {
   viewportHeight: number;
 }
 
+/** Hacia la página siguiente o hacia la anterior. */
+export type PageStep = 1 | -1;
+
+/**
+ * La página más cercana en esa dirección cuyo principio todavía no está en su lugar, o `null`. Mira
+ * el scroll y no la página actual: la siguiente puede ser ya la que más se ve, y se saltearía.
+ */
+export function findPageStep(
+  layout: PageLayout,
+  { scrollTop, viewportHeight }: ScrollPosition,
+  step: PageStep,
+  margin = 0,
+) {
+  const isAhead = (_: number, index: number) => {
+    const start = { lastPage: index + 1, lastPosition: 0 };
+    const distance = getScrollTop(layout, start, viewportHeight, margin) - scrollTop;
+    // El navegador puede redondear el scroll.
+    return distance * step > 1;
+  };
+  const index = step === 1 ? layout.tops.findIndex(isAhead) : layout.tops.findLastIndex(isAhead);
+  return index === -1 ? null : index + 1;
+}
+
 /** El scroll que deja a la vista lo mismo que antes de que cambiaran los tamaños. */
 export function moveScroll(
   previous: PageLayout,

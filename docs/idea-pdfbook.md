@@ -58,7 +58,7 @@ Casos borde:
 2. Al abrir un libro, retoma en la página donde se dejó.
 3. Pantalla de lectura: PDF centrado en una columna, barra superior mínima (título, página actual / total, botones). La barra se oculta sola tras unos segundos sin mover el mouse.
 4. **Scroll continuo**, como un documento. La "página actual" es la que ocupa más espacio en pantalla.
-5. Saltar a una página por número o por el índice del PDF (panel lateral).
+5. Saltar a una página por número o por el índice del PDF (panel lateral). Con `→` se va al principio de la página siguiente; con `←`, al de la actual y, si ya se está ahí, al de la anterior.
 6. `Ctrl+F` para buscar texto dentro del libro.
 7. Ajustes de lectura **globales**: tema (claro / sepia / oscuro) y zoom (ajustar al ancho / a la página).
 8. La posición se guarda sola al salir.

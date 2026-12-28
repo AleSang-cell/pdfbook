@@ -65,3 +65,40 @@ test('conserva el tema elegido', async ({ library: page }) => {
   await page.reload();
   await expect(reader).toHaveAttribute('data-theme', 'dark');
 });
+
+test('pasa de página con las flechas', async ({ library: page }) => {
+  await openBook(page);
+  const scroller = page.getByRole('region', { name: 'Páginas del libro' });
+  const getScroll = () => scroller.evaluate((element) => element.scrollTop);
+
+  await page.keyboard.press('ArrowLeft');
+  expect(await getScroll()).toBe(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(pageInput(page)).toHaveValue('2');
+  await expect(bookText(page, firstLine(2))).toBeInViewport();
+  const pageStart = await getScroll();
+
+  // Desde más abajo, vuelve al principio de la misma página.
+  await scroller.evaluate((element) => element.scrollBy(0, 400));
+  await expect(bookText(page, firstLine(2))).not.toBeInViewport();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(getScroll).toBe(pageStart);
+  await page.keyboard.press('ArrowLeft');
+  await expect(pageInput(page)).toHaveValue('1');
+  await expect.poll(getScroll).toBe(0);
+
+  // Al escribir, mueven el cursor.
+  await showBar(page);
+  await pageInput(page).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(pageInput(page)).toBeFocused();
+  expect(await getScroll()).toBe(0);
+
+  // La última página puede no llegar hasta arriba, pero igual se retrocede.
+  await goToPage(page, 5);
+  await expect(pageInput(page)).toHaveValue('5');
+  await page.keyboard.press('ArrowRight');
+  await expect(pageInput(page)).toHaveValue('5');
+  await page.keyboard.press('ArrowLeft');
+  await expect(pageInput(page)).toHaveValue('4');
+});

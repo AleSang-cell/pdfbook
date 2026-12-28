@@ -21,6 +21,7 @@ import {
   createPageLayout,
   findCurrentPage,
   findPagesBetween,
+  findPageStep,
   findTargetAt,
   getPageLeft,
   getReadingProgress,
@@ -29,6 +30,7 @@ import {
   PAGE_GAP,
   type PageLayout,
   type PagePoint,
+  type PageStep,
   type PageView,
 } from './page-layout';
 
@@ -39,6 +41,8 @@ export interface PageScrollerHandle {
   goTo: (target: PageTarget) => void;
   /** Como `goTo`, pero no se mueve si ya está a la vista. */
   reveal: (target: PageTarget) => void;
+  /** Va al principio de la página siguiente, o de la actual y después de la anterior. */
+  step: (step: PageStep) => void;
   focus: () => void;
 }
 
@@ -207,6 +211,13 @@ export function PageScroller({
           element.scrollTop;
         if (y > BAR_HEIGHT + REVEAL_MARGIN && y < clientHeight - REVEAL_MARGIN) return;
         goTo(target, getRevealMargin(target, clientHeight));
+      },
+      step(step) {
+        const element = scrollerRef.current;
+        if (!element || !layout) return;
+        const { scrollTop, clientHeight: viewportHeight } = element;
+        const page = findPageStep(layout, { scrollTop, viewportHeight }, step, TARGET_MARGIN);
+        if (page !== null) goTo({ page, offset: 0 }, TARGET_MARGIN);
       },
       focus: () => scrollerRef.current?.focus({ preventScroll: true }),
     }),
