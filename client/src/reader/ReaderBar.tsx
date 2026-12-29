@@ -137,20 +137,6 @@ export function ReaderBar({
           </Icon>
         </button>
         <button
-          className="icon-button with-label"
-          type="button"
-          title="Anotaciones (A)"
-          aria-label="Anotaciones"
-          aria-expanded={isAnnotationsOpen}
-          disabled={isLoading}
-          onClick={onToggleAnnotations}
-        >
-          <Icon>
-            <path d="M3 4h14v12H3zM12 4v12" />
-          </Icon>
-          <span>Anotaciones</span>
-        </button>
-        <button
           className="icon-button"
           type="button"
           title="Atajos de teclado (?)"
@@ -163,6 +149,20 @@ export function ReaderBar({
             <rect x="2.8" y="2.8" width="14.4" height="14.4" rx="2.5" />
             <path d="M7.8 8.1a2.2 2.2 0 1 1 3.4 1.8c-.8.5-1.2.9-1.2 1.7M10 13.2v1.5" />
           </Icon>
+        </button>
+        <button
+          className="icon-button with-label"
+          type="button"
+          title="Anotaciones (A)"
+          aria-label="Anotaciones"
+          aria-expanded={isAnnotationsOpen}
+          disabled={isLoading}
+          onClick={onToggleAnnotations}
+        >
+          <Icon>
+            <path d="M3 4h14v12H3zM12 4v12" />
+          </Icon>
+          <span>Anotaciones</span>
         </button>
       </div>
     </header>

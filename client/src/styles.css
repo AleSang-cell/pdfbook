@@ -737,7 +737,7 @@ h1.brand {
 
 /* La barra de scroll del navegador queda al lado del panel, no en el borde. */
 .reader[data-panel] {
-  --panel-width: 20.5rem;
+  --panel-width: 24rem;
   --right-edge: 0px;
 }
 
